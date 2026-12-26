@@ -289,6 +289,7 @@ fn rows(l: &mut List, p: Page) {
         Page::Home => {
             l.section(tr("What the pill opens"));
             l.toggle(tr("Music"), "", cfg.home.media, |c| c.home.media ^= true);
+            l.toggle(tr("Lyrics"), tr("The pill shows them while a song plays. For that, LRCLIB is told its title, artist and length."), cfg.home.lyrics, |c| c.home.lyrics ^= true);
             l.toggle(tr("Timer and focus"), "", cfg.home.timer, |c| c.home.timer ^= true);
             l.toggle(tr("Stash"), tr("Remembers what you copied"), cfg.home.stash, |c| c.home.stash ^= true);
             l.toggle(tr("To do"), "", cfg.home.todo, |c| c.home.todo ^= true);
@@ -464,6 +465,9 @@ fn rows(l: &mut List, p: Page) {
             l.toggle(tr("Remember what I copy"), tr("Passwords from password managers are always skipped"), cfg.feeds.clipboard, |c| c.feeds.clipboard ^= true);
             l.section(tr("What goes online"));
             l.note(tr("GitHub is asked for new versions, unless you switch that off. The rest only if you switch it on: weather (Open-Meteo), calendars at the addresses you add, public contributions from GitHub. Web searches open in your browser."));
+            if cfg.home.lyrics {
+                l.note(&format!("{}: {}", tr("Lyrics"), tr("The pill shows them while a song plays. For that, LRCLIB is told its title, artist and length.")));
+            }
             l.button(tr("Your data"), "", tr("Open folder"), Act::Url(smooth_platform::util::data_dir().to_string_lossy().into_owned()));
         }
         Page::About => {

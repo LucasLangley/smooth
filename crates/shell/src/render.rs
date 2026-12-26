@@ -98,6 +98,20 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.tab = Tab::Notes;
             What::Home
         }
+        "lyrics" | "pill-lyrics" | "pill-lyrics-long" => {
+            // Not the words of any song.
+            let words = r#"{"syncedLyrics":"[00:00.00]Here is one line to look at\n[50:00.00]And this one is so long that a pill needs both of its rows to show it"}"#;
+            let t = st.track.as_mut()?;
+            (t.position, t.duration) = if name.ends_with("long") { (3001.0, 3100.0) } else { (60.0, 3100.0) };
+            t.playing = true;
+            st.lyrics = Some(((t.title.clone(), t.artist.clone()), smooth_core::lyrics::read(words)?));
+            (st.timer, st.toast, st.code) = (None, None, None);
+            if name == "lyrics" {
+                What::Home
+            } else {
+                What::Island(Island::Pill)
+            }
+        }
         "start" => What::Start,
         "search" => {
             st.drafts.insert(Field::Search, TextBox::new("no"));

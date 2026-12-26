@@ -9,6 +9,8 @@
 >
 > - **Alt+Tab:** cada janela tem um X para fechar.
 > - **Notificações:** "Limpar tudo" fica sempre à vista, e o que foi limpo não volta, nem depois de reiniciar.
+> - **Letra da música:** acompanha a música na pílula e no player. Vem desligada; ligue em Configurações → Painel inicial.
+>   A ideia e a leitura das letras vêm do [PR 11](https://github.com/fursonek/smooth/pull/11), de Tanuj Sood.
 > - **[Smooth Apps](https://github.com/LucasLangley/smooth-apps):** se estiverem instalados, Win+E, Win+I, Win+Shift+S, Ctrl+Shift+Esc e os
 >   ícones da barra abrem esses programas no lugar dos do Windows. Sem eles, nada muda.
 >
@@ -62,6 +64,9 @@ closer look and draw on it. If you do nothing, it goes away by itself, and is in
 **Start and search** open with the Windows key: apps, Steam games, settings, files, sums, a few words with a meaning
 of their own (`timer 10`, `yt lo-fi`, `gh rust`), and the web. A right click on an app pins it, runs it as administrator, shows where
 its file is, or uninstalls it.
+
+**Lyrics** can run along with the song, in the pill and in the player. They come from [LRCLIB](https://lrclib.net), which is asked once
+for every song. Off until you switch them on under *Settings → Home*.
 
 **Alt+Tab** shows live windows. Type to filter, press a number to jump, Delete to close.
 
@@ -174,6 +179,7 @@ else talks to the network only once you switch it on:
 | Weather | what you type to find your town, then its coordinates, to [Open-Meteo](https://open-meteo.com) |
 | GitHub activity | your public contributions page, once you enter a user name |
 | Calendars | the `.ics` addresses you add |
+| Lyrics | title, artist and length of the song that is playing, to LRCLIB, once you switch them on |
 | AI plan limits | the `https://` addresses you add, if any |
 
 Login codes are found by looking at notifications on your computer, stay there, and are never written to the disk unless you

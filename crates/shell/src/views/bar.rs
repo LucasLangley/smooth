@@ -13,6 +13,8 @@ use smooth_core::{rect, Rect};
 
 pub const H: f32 = 40.0;
 pub const PILL_H: f32 = 46.0;
+/// Room for the words of a song.
+const LYRICS_W: f32 = 250.0;
 pub const SLOT: f32 = 42.0;
 /// The sprite of the mark, among those of the apps.
 const START: &str = "start:";
@@ -599,6 +601,18 @@ fn pill(f: &mut Flow, st: &State) {
                 }
             });
             f.gap(10.0);
+            if let Some((l, at)) = st.words() {
+                // Always as wide, or the bar would move with every line.
+                f.add(LYRICS_W, |ui, r| {
+                    let sung = l.at(at).0;
+                    let (big, small) = if sung.is_empty() { (t.title.as_str(), t.artist.as_str()) } else { (sung, t.title.as_str()) };
+                    super::home::line(ui, big, small, rect(r.x, 5.5, r.w, 36.0), 13.0);
+                });
+                f.gap(14.0);
+                f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
+                f.gap(16.0);
+                return;
+            }
             let w = f.sh.measure(&t.title, 13.0, 600, None).0.max(f.sh.measure(&t.artist, 11.5, 400, None).0).ceil() + 2.0;
             let shown = w.clamp(60.0, 210.0);
             f.add(shown, |ui, r| {

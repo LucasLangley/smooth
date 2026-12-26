@@ -156,3 +156,14 @@ fn text_fields() {
         let _ = (t.selected(), t.before(b));
     }
 }
+
+#[test]
+fn words_of_songs() {
+    feed(&[r#"{"syncedLyrics":"[ar:Someone]\n[00:05.50] First\n[00:10.00][01:20.00]Again\n[00:12.00]\n[00:15.25]Middle"}"#], |t| {
+        if let Some(l) = lyrics::read(t) {
+            for at in [-1.0, 0.0, 11.0, f64::NAN, 1e12] {
+                let _ = (l.at(at), l.wait(at));
+            }
+        }
+    });
+}

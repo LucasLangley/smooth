@@ -5,6 +5,7 @@ use smooth_core::date::{self, Date};
 use smooth_core::feeds::{self, Town, Weather};
 use smooth_core::i18n::tr;
 use smooth_core::ics::{self, Event};
+use smooth_core::lyrics::{self, Lyrics};
 use smooth_core::removal::Remove;
 use smooth_core::stash::{is_shot, Picture, StashKind};
 use smooth_core::usage::{self, Plan};
@@ -55,6 +56,8 @@ pub enum Msg {
     Towns(Vec<Town>),
     Events(Vec<Event>),
     Github(Vec<(Date, u8, u32)>),
+    /// The words of the song with this title and artist.
+    Lyrics((String, String), Lyrics),
     Limits(Vec<Plan>, Found),
     Release(crate::update::Answer),
     /// How much of the new version is here, 0–1.
@@ -356,6 +359,14 @@ pub fn calendars(link: &Link, urls: Vec<String>) {
 }
 fn hash(s: &str) -> u64 {
     s.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))
+}
+pub fn lyrics(link: &Link, song: (String, String), url: String) {
+    let link = link.clone();
+    thread("lyrics", move || {
+        if let Some(l) = os::web::get_small(&url).ok().and_then(|t| lyrics::read(&t)) {
+            link.send(Msg::Lyrics(song, l));
+        }
+    });
 }
 pub fn github(link: &Link, user: &str) {
     if user.is_empty() || !user.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {

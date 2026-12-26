@@ -7,6 +7,7 @@ use smooth_core::date::{minutes, Date};
 use smooth_core::edit::TextBox;
 use smooth_core::feeds::{Town, Weather};
 use smooth_core::ics::Event;
+use smooth_core::lyrics::Lyrics;
 use smooth_core::release::{Release, Version};
 use smooth_core::stash::{Sort, Stash};
 use smooth_core::store::{OwnEvent, ScreenTime, Todo};
@@ -371,6 +372,10 @@ pub struct State {
     pub wanted: RefCell<HashSet<String>>,
 
     pub track: Option<os::media::Track>,
+    /// Title and artist, and the words of that song.
+    pub lyrics: Option<((String, String), Lyrics)>,
+    /// The song that was asked for last.
+    pub lyrics_for: Option<(String, String)>,
     pub players: Vec<os::media::Player>,
     pub cover: Option<(Arc<Pixels>, Rc<Bitmap>, Option<Color>)>,
     pub levels: [f32; os::audio::BANDS],
@@ -461,6 +466,8 @@ impl State {
             icons: Default::default(),
             wanted: Default::default(),
             track: None,
+            lyrics: None,
+            lyrics_for: None,
             players: vec![],
             cover: None,
             levels: Default::default(),
@@ -590,6 +597,11 @@ impl State {
         } else {
             own
         }
+    }
+    /// The words of the song that is on, and where it is.
+    pub fn words(&self) -> Option<(&Lyrics, f64)> {
+        let (t, (song, words)) = (self.track.as_ref()?, self.lyrics.as_ref()?);
+        (song.0 == t.title && song.1 == t.artist).then(|| (words, t.now()))
     }
     pub fn pill(&self) -> Pill {
         let now = Instant::now();

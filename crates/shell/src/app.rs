@@ -38,6 +38,10 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 pub enum Tick {
     Minute,
     Second,
+    /// The next line of the song.
+    Line,
+    /// Ask for the words of the song, unless it was only skipped over.
+    Lyrics,
     Stats,
     /// Something the pill shows has run out.
     Pill,
@@ -519,6 +523,15 @@ impl App {
         } else if home && playing {
             self.after(Tick::Second, 1000);
         }
+        // The words of the song change exactly when they are sung.
+        let line = self.st.words().filter(|_| playing && (home || bar && self.st.pill() == Pill::Media)).and_then(|(l, at)| l.wait(at));
+        match line {
+            Some(s) => self.later(Tick::Line, (s * 1000.0) as u64 + 10),
+            None => self.cancel(Tick::Line),
+        }
+        if playing && !self.waiting(Tick::Lyrics) && self.lyrics_wanted().is_some() {
+            self.after(Tick::Lyrics, 1500);
+        }
         // When does what the pill shows run out?
         let now = Instant::now();
         let ends = [self.st.volume_until, self.st.toast.as_ref().map(|t| t.until), self.st.code.as_ref().map(|c| c.until), self.st.shot.map(|s| s.until)];
@@ -557,6 +570,13 @@ impl App {
                     self.timer_done();
                 }
                 self.dirty |= topic::TIMER | if self.shown.panel.as_ref().is_some_and(|p| p.what == What::Home) { topic::MEDIA } else { 0 };
+            }
+            Tick::Line => self.dirty |= topic::MEDIA,
+            Tick::Lyrics => {
+                if let Some((song, url)) = self.lyrics_wanted() {
+                    self.st.lyrics_for = Some(song.clone());
+                    jobs::lyrics(&self.link, song, url);
+                }
             }
             Tick::Stats => {
                 let widget = match self.shown.panel.as_ref().map(|p| &p.what) {
@@ -933,8 +953,20 @@ impl App {
                     }
                     None => st.cover = None,
                 }
+                let song = |t: &Option<os::media::Track>| t.as_ref().map(|t| (t.title.clone(), t.artist.clone()));
+                let another = song(&st.track) != song(&t);
                 st.track = t;
                 self.dirty |= topic::MEDIA;
+                if another {
+                    self.cancel(Tick::Lyrics);
+                }
+            }
+            Msg::Lyrics(song, words) => {
+                // Switched off in the meantime, or another song by now?
+                if st.lyrics_for.as_ref() == Some(&song) {
+                    st.lyrics = Some((song, words));
+                    self.dirty |= topic::MEDIA;
+                }
             }
             Msg::Levels(v) => {
                 let playing = st.track.as_ref().is_some_and(|t| t.playing);
@@ -2095,6 +2127,17 @@ impl App {
         }
     }
 
+    /// The song whose words are to be asked for, once for every song.
+    fn lyrics_wanted(&self) -> Option<((String, String), String)> {
+        let t = self.st.track.as_ref().filter(|t| t.playing && self.st.cfg.home.lyrics)?;
+        let song = (t.title.clone(), t.artist.clone());
+        if self.st.lyrics_for.as_ref() == Some(&song) {
+            return None;
+        }
+        let url = smooth_core::lyrics::address(&t.title, &t.artist, t.duration)?;
+        Some((song, url))
+    }
+
     fn timer_done(&mut self) {
         let Some(t) = self.st.timer.take() else { return };
         unsafe {
@@ -2146,6 +2189,9 @@ impl App {
         }
         if !now.alerts.shots || !now.feeds.clipboard {
             self.drop_shot();
+        }
+        if !now.home.lyrics {
+            (self.st.lyrics, self.st.lyrics_for) = (None, None);
         }
         if was.weather.town != now.weather.town {
             self.st.weather = None;

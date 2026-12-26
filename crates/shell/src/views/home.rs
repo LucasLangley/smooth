@@ -42,7 +42,7 @@ pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     let h = &st.cfg.home;
     let mut y = PAD + 50.0 + 12.0;
     if h.media && st.track.is_some() {
-        y += 116.0 + 10.0;
+        y += media_height(st) + 10.0;
     }
     if h.timer {
         y += 52.0 + 10.0;
@@ -79,7 +79,7 @@ pub fn draw(ui: &mut Ui) {
     ui.text(&capital(&long_date(st.today())), rect(head.x, head.y + 28.0, head.w, 18.0), 12.5, 400, c.dim);
 
     if h.media && st.track.is_some() {
-        media(ui, a.cut_top(116.0));
+        media(ui, a.cut_top(media_height(st)));
         a.cut_top(10.0);
     }
     if h.timer {
@@ -147,6 +147,25 @@ fn player_target(st: &State, source: &str) -> Option<Act> {
     Some(Act::Launch(st.apps[idx].id.clone()))
 }
 
+/// The cover and the buttons, and the words of the song if there are any.
+fn media_height(st: &State) -> f32 {
+    if st.words().is_some() {
+        116.0 + 48.0
+    } else {
+        116.0
+    }
+}
+/// What is sung in two lines, with something smaller under it if one is enough.
+pub(super) fn line(ui: &Ui, big: &str, small: &str, r: Rect, size: f32) {
+    let c = ui.c;
+    if ui.p.measure(big, size, 600) > r.w {
+        ui.p.text(big, r, smooth_compose::TextStyle { size: size - 0.5, weight: 600, align: Align::Left, color: c.text, wrap: true });
+    } else {
+        ui.text(big, rect(r.x, r.y, r.w, 19.0), size, 600, c.text);
+        ui.text(small, rect(r.x, r.y + 18.0, r.w, 17.0), size - 1.5, 400, c.dim);
+    }
+}
+
 fn media(ui: &mut Ui, r: Rect) {
     let (st, c) = (ui.st, ui.c);
     let Some(t) = &st.track else { return };
@@ -154,6 +173,12 @@ fn media(ui: &mut Ui, r: Rect) {
     let open = player_target(st, &t.app);
     ui.p.fill_gradient(r, 18.0, &[(0.0, tint.alpha(0.26)), (1.0, tint.alpha(0.07))], true);
     let mut a = r.inset(12.0, 12.0);
+    if let Some((l, at)) = st.words() {
+        let words = a.cut_bottom(36.0);
+        a.cut_bottom(12.0);
+        let (sung, next) = l.at(at);
+        line(ui, if sung.is_empty() { "♪" } else { sung }, next, words, 14.0);
+    }
     let cover = a.cut_left(92.0);
     match &st.cover {
         Some(k) => ui.p.image(&k.1, cover, 13.0, 1.0),
