@@ -3,6 +3,20 @@
 <p align="center">A shell for Windows 11: a floating bar of glass islands, and one pill that grows into whatever you need.</p>
 <p align="center"><a href="https://github.com/fursonek/smooth/releases/latest">Download</a> · <a href="https://discord.gg/ypYdthMUR6">Discord</a> · <a href="CHANGELOG.md">What is new</a></p>
 
+> [!IMPORTANT]
+> **Esta é uma versão modificada do [Smooth](https://github.com/fursonek/smooth) 0.6.0, de fursonek.** Mudanças feitas por LucasLangley
+> em 26 de dezembro de 2026, sob a mesma licença, a GPL 3. Problemas com estas mudanças devem vir para cá, não para o projeto original.
+>
+> - **Alt+Tab:** cada janela tem um X para fechar.
+> - **Notificações:** "Limpar tudo" fica sempre à vista, e o que foi limpo não volta, nem depois de reiniciar.
+> - **[Smooth Apps](https://github.com/LucasLangley/smooth-apps):** se estiverem instalados, Win+E, Win+I, Win+Shift+S, Ctrl+Shift+Esc e os
+>   ícones da barra abrem esses programas no lugar dos do Windows. Sem eles, nada muda.
+>
+> O programa pronto está nas [versões deste repositório](https://github.com/LucasLangley/smooth/releases). O link "Download" acima e o
+> *Update now* de dentro do programa trazem a versão original, sem estas mudanças.
+>
+> *A modified version of Smooth 0.6.0. The download link above and the built-in updater lead to the original.*
+
 ![Dark theme: quick settings, home panel and Start above the bar](docs/images/dark.jpg)
 
 Smooth takes the place of the taskbar, the Start menu, Alt+Tab and the quick settings. It is one native program

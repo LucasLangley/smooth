@@ -69,6 +69,12 @@ pub fn draw(ui: &mut Ui) {
         let mut t = rect(r.x + 10.0, r.y + 5.0, r.w - 14.0, 22.0);
         ui.picture(&IconRef::App(id.clone()), t.cut_left(18.0).center(17.0, 17.0));
         t.cut_left(7.0);
+        // Tiny pictures leave no room for it; Delete and the middle button still close them.
+        if r.w >= 96.0 {
+            let x = t.cut_right(24.0).center(24.0, 24.0);
+            ui.p.icon(g::CLOSE, x, 11.0, if on { c.text } else { c.dim });
+            ui.spot(x, &format!("{} {}", tr("Close"), win.title), 12.0, Act::CloseWindow(*hwnd));
+        }
         if i < 9 {
             ui.center(&(i + 1).to_string(), t.cut_right(18.0), 11.0, 600, c.faint);
         }
@@ -101,16 +107,20 @@ mod tests {
         let ctx = Ctx { apps: 0, monitor: 0, w: 1920.0, h: 1080.0 };
         let (w, h) = size(&st, ctx);
         let mut shown = vec![];
+        let mut closes = vec![];
         let gfx = smooth_compose::Gfx::new().unwrap();
         gfx.offscreen(w.ceil() as u32, h.ceil() as u32, 1.0, |p| {
             p.inner(rect(0.0, 0.0, w, h), |p| {
                 let mut ui = Ui::new(p, &st, ctx);
                 draw(&mut ui);
                 shown = ui.out.thumbs.iter().map(|t| t.0).collect();
+                // The one drawn last is the one that gets the click, so the button has to come after its tile.
+                closes = ui.out.spots.iter().filter_map(|s| match s.act { Act::CloseWindow(h) => Some(h), Act::Window(h) => Some(-h), _ => None }).collect();
             })
         })
         .unwrap();
         assert_eq!(shown, [1, 2]);
+        assert_eq!(closes, [-1, 1, -2, 2]);
     }
 
     #[test]

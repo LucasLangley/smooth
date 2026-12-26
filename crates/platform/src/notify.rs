@@ -109,18 +109,62 @@ fn ask(n: &UserNotification) -> Result<Note> {
 }
 
 /// Removing or clearing a notification through the listener does not always take: Windows keeps handing
-/// the same ones back, so they would reappear. We remember the ids the user got rid of and leave them out
-/// until Windows drops them for good. `present` are the ids it lists now; `cleared` means the user just
-/// cleared everything.
-fn still_gone(gone: &mut HashSet<u32>, present: &[u32], cleared: bool) {
-    if cleared {
-        gone.extend(present.iter().copied());
+/// the same ones back, so they would reappear. We remember the ones the user got rid of and leave them out.
+/// Which one it was is told by its number and the time it came, so a later one with the same number is
+/// another one, and nothing has to be forgotten because Windows left it out of the list for a moment.
+/// The file keeps these two numbers and nothing of what was said.
+struct Gone {
+    list: Vec<(u32, i64)>,
+    file: PathBuf,
+}
+impl Gone {
+    /// Windows itself drops the oldest long before.
+    const MOST: usize = 2000;
+    fn load(file: PathBuf) -> Gone {
+        let text = std::fs::read_to_string(&file).unwrap_or_default();
+        let list = text.lines().filter_map(|l| l.split_once(' ')).filter_map(|(id, at)| Some((id.parse().ok()?, at.parse().ok()?))).collect();
+        Gone { list, file }
     }
-    // Once Windows forgets one, so do we, so a later notification may reuse its id.
-    gone.retain(|id| present.contains(id));
+    /// The two ways to read a notification may round its time differently.
+    fn has(&self, id: u32, at: i64) -> bool {
+        self.list.iter().any(|g| g.0 == id && (g.1 - at).abs() <= 2)
+    }
+    fn add(&mut self, id: u32, at: i64) {
+        if !self.has(id, at) {
+            self.list.push((id, at));
+        }
+    }
+    fn save(&mut self) {
+        let over = self.list.len().saturating_sub(Self::MOST);
+        self.list.drain(..over);
+        let text: String = self.list.iter().map(|(id, at)| format!("{id} {at}\n")).collect();
+        let _ = smooth_core::store::write_atomic(&self.file, text.as_bytes());
+    }
+}
+/// What the user wants gone, before Windows is asked for the list again. One look takes seconds when there
+/// are many, so everything that has been clicked meanwhile counts at once; otherwise the answer to the first
+/// click would bring back what the later ones removed.
+fn obey(cmds: impl Iterator<Item = Cmd>, last: &[Note], gone: &mut Gone, mut tell: impl FnMut(Cmd)) -> bool {
+    let cmds: Vec<Cmd> = cmds.filter(|c| !matches!(c, Cmd::Look)).collect();
+    for c in &cmds {
+        match c {
+            Cmd::Look => {}
+            Cmd::Remove(id) => last.iter().filter(|n| n.id == *id).for_each(|n| gone.add(*id, n.at)),
+            // Those on show, not one that has come since and nobody has seen.
+            Cmd::Clear => last.iter().for_each(|n| gone.add(n.id, n.at)),
+        }
+    }
+    if cmds.is_empty() {
+        return false;
+    }
+    // Written down first: telling Windows can take a while.
+    gone.save();
+    cmds.into_iter().for_each(&mut tell);
+    true
 }
 
-pub fn start(post: Post<Event>) -> Sender<Cmd> {
+/// `file`: where to remember what the user got rid of.
+pub fn start(post: Post<Event>, file: PathBuf) -> Sender<Cmd> {
     let (tx, rx) = channel();
     crate::util::thread("notifications", move || {
         let Ok(l) = UserNotificationListener::Current() else { return post(Event::Denied) };
@@ -132,27 +176,24 @@ pub fn start(post: Post<Event>) -> Sender<Cmd> {
         // What there was at the last look, words or not.
         let (mut looked, mut late): (Vec<u32>, u32) = (vec![], 0);
         let mut seen: Option<HashSet<u32>> = None;
-        // The ones the user removed or cleared, kept out until Windows stops listing them.
-        let mut gone: HashSet<u32> = HashSet::new();
+        let mut gone = Gone::load(file);
         // Still to be done, if the look right after it fails.
-        let (mut cleared, mut forced) = (false, false);
+        let mut forced = false;
+        let tell = |c: Cmd| {
+            let _ = match c {
+                Cmd::Remove(id) => l.RemoveNotification(id),
+                _ => l.ClearNotifications(),
+            };
+        };
         let mut looks = Looks::default();
         loop {
             // The change event only works for packaged apps, so look every now and then. Every notification
             // there is costs several calls into another process, so ask first whether anything was written.
             match rx.recv_timeout(Duration::from_millis(1500)) {
-                Ok(Cmd::Remove(id)) => {
-                    let _ = l.RemoveNotification(id);
-                    gone.insert(id);
-                    forced = true;
+                Ok(c) => {
+                    forced |= obey(std::iter::once(c).chain(rx.try_iter()), &last, &mut gone, tell);
                     looks.again();
                 }
-                Ok(Cmd::Clear) => {
-                    let _ = l.ClearNotifications();
-                    (cleared, forced) = (true, true);
-                    looks.again();
-                }
-                Ok(Cmd::Look) => looks.again(),
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(_) => break,
             }
@@ -169,8 +210,6 @@ pub fn start(post: Post<Event>) -> Sender<Cmd> {
                 continue;
             };
             let ids: Vec<u32> = (&list).into_iter().filter_map(|n| n.Id().ok()).collect();
-            still_gone(&mut gone, &ids, cleared);
-            cleared = false;
             if !forced && seen.is_some() && ids.len() == looked.len() && ids.iter().all(|i| looked.contains(i)) {
                 continue;
             }
@@ -193,8 +232,13 @@ pub fn start(post: Post<Event>) -> Sender<Cmd> {
             };
             forced = false;
             now.retain(|n| !n.title.is_empty() || !n.body.is_empty());
+            // More may have been clicked away during the look.
+            if obey(rx.try_iter(), &last, &mut gone, tell) {
+                looks.again();
+                forced = true;
+            }
             // Leave out the ones the user got rid of, so a closed panel stays cleared.
-            now.retain(|n| !gone.contains(&n.id));
+            now.retain(|n| !gone.has(n.id, n.at));
             now.sort_by_key(|n| std::cmp::Reverse(n.at));
             let ids: HashSet<u32> = now.iter().map(|n| n.id).collect();
             // What was there before we started is not news.
@@ -213,33 +257,46 @@ pub fn start(post: Post<Event>) -> Sender<Cmd> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn cleared_notifications_stay_gone_until_windows_drops_them() {
-        let mut gone = HashSet::new();
-        // The user clears while 1, 2 and 3 are listed: all are remembered.
-        still_gone(&mut gone, &[1, 2, 3], true);
-        assert_eq!(gone, HashSet::from([1, 2, 3]));
-        // Windows keeps handing the same ones back: still left out, so the reopened panel is empty.
-        still_gone(&mut gone, &[3, 2, 1], false);
-        assert_eq!(gone, HashSet::from([1, 2, 3]));
-        // Windows finally drops 2: forgotten, the other two stay out.
-        still_gone(&mut gone, &[1, 3], false);
-        assert_eq!(gone, HashSet::from([1, 3]));
-        // A genuinely new notification is not held back.
-        still_gone(&mut gone, &[1, 3, 4], false);
-        assert!(!gone.contains(&4));
-        // Once they all leave, nothing is remembered and an id may be reused.
-        still_gone(&mut gone, &[], false);
-        assert!(gone.is_empty());
+    fn note(id: u32, at: i64) -> Note {
+        Note { id, app: String::new(), aumid: String::new(), title: "x".into(), body: String::new(), at, face: None, link: None }
+    }
+    fn gone(name: &str) -> Gone {
+        let file = std::env::temp_dir().join(format!("smooth-gone-{}-{name}.txt", std::process::id()));
+        let _ = std::fs::remove_file(&file);
+        Gone::load(file)
     }
 
     #[test]
-    fn one_removed_notification_does_not_come_back() {
-        // The user dismissed 7 while 7 and 8 were listed.
-        let mut gone = HashSet::from([7]);
-        still_gone(&mut gone, &[7, 8], false);
-        assert!(gone.contains(&7), "held back while Windows still lists it");
-        still_gone(&mut gone, &[8], false);
-        assert!(gone.is_empty(), "forgotten once Windows drops it");
+    fn what_was_clicked_away_stays_away() {
+        let mut g = gone("away");
+        let last = [note(1, 100), note(2, 200), note(3, 300)];
+        let mut told = 0;
+        // Three quick clicks count at once, whatever Windows does with them.
+        assert!(obey([Cmd::Remove(1), Cmd::Look, Cmd::Remove(3), Cmd::Remove(9)].into_iter(), &last, &mut g, |_| told += 1));
+        assert_eq!((g.has(1, 100), g.has(2, 200), g.has(3, 300), told), (true, false, true, 3));
+        // The same number for something new.
+        assert!(!g.has(1, 5000));
+        // And after a restart.
+        let again = Gone::load(g.file.clone());
+        assert_eq!(again.list, g.list);
+        let _ = std::fs::remove_file(&g.file);
+    }
+    #[test]
+    fn clearing_spares_what_nobody_has_seen() {
+        let mut g = gone("clear");
+        assert!(!obey([Cmd::Look].into_iter(), &[note(1, 100)], &mut g, |_| ()));
+        assert!(obey([Cmd::Clear].into_iter(), &[note(1, 100), note(2, 200)], &mut g, |_| ()));
+        assert!(g.has(1, 100) && g.has(2, 200) && !g.has(4, 400));
+        let _ = std::fs::remove_file(&g.file);
+    }
+    #[test]
+    fn the_list_does_not_grow_for_ever() {
+        let mut g = gone("most");
+        (0..Gone::MOST as u32 + 5).for_each(|i| g.add(i, i as i64 * 10));
+        g.save();
+        assert_eq!((g.list.len(), g.has(4, 40), g.has(5, 50)), (Gone::MOST, false, true));
+        std::fs::write(&g.file, "1 2\nrubbish\n3\n-4 5\n6 7\n").unwrap();
+        assert_eq!(Gone::load(g.file.clone()).list, [(1, 2), (6, 7)]);
+        let _ = std::fs::remove_file(&g.file);
     }
 }

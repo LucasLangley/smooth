@@ -353,6 +353,9 @@ pub fn launch(id: &str, admin: bool) -> bool {
     if id.starts_with("steam:") {
         return crate::util::open(id);
     }
+    if !admin && crate::stand::start(id) {
+        return true;
+    }
     let direct = id.contains(":\\");
     if admin && !direct {
         // Only a real program can be started as administrator.

@@ -357,7 +357,9 @@ impl App {
                         // Our own panel should not be in the picture.
                         std::thread::sleep(Duration::from_millis(350));
                     }
-                    util::open(&u);
+                    if !smooth_platform::stand::start(&u) {
+                        util::open(&u);
+                    }
                 });
             }
             Act::Reveal(p) => {
