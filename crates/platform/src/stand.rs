@@ -76,6 +76,7 @@ const LENS: &str = "Smooth Lens.exe";
 const GUARD: &str = "Smooth Guard.exe";
 const NIGHT: &str = "Smooth Night.exe";
 const MANAGE: &str = "Smooth Manage.exe";
+const BIN: &str = "Smooth Bin.exe";
 /// What Win+R, Win+Plus and Win+Minus ask for.
 pub const RUNS: &str = "Microsoft.Windows.Shell.RunDialog";
 pub const LARGER: &str = "smooth-lens:more";
@@ -111,8 +112,10 @@ fn choose(target: &str) -> Option<(&'static str, &'static str)> {
     }
     let windows = std::env::var("SystemRoot").unwrap_or_default().to_lowercase();
     let t = target.to_lowercase();
-    if t == "shell:mycomputerfolder" {
-        return Some((FILES, ""));
+    match t.as_str() {
+        "shell:mycomputerfolder" => return Some((FILES, "")),
+        "shell:recyclebinfolder" => return Some((BIN, "")),
+        _ => {}
     }
     let (place, name) = t.rsplit_once('\\').unwrap_or(("", &t));
     let own = place.is_empty() || PLACES.contains(&place) || !windows.is_empty() && (place == windows || place == format!("{windows}\\system32"));
@@ -208,6 +211,7 @@ mod tests {
         assert_eq!(choose("ms-screenclip:"), Some((SNIP, "--agora")));
         assert_eq!(choose(EMOJIS), Some((EMOJI, "")));
         assert_eq!(choose("shell:MyComputerFolder"), Some((FILES, "")));
+        assert_eq!(choose("shell:RecycleBinFolder"), Some((BIN, "")));
         assert_eq!(choose(r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\services.msc"), Some((MANAGE, "--servicos")));
         assert_eq!(choose(r"{F38BF404-1D43-42F2-9305-67DE0B28FC23}\regedit.exe"), Some(("Smooth Registry.exe", "")));
         assert_eq!(choose(RUNS), Some((RUN, "")));
@@ -229,7 +233,7 @@ mod tests {
     }
     #[test]
     fn leaves_the_rest_to_windows() {
-        for t in ["", "ms-settings:windowsupdate", "ms-settings:personalization-colors", r"C:\Games\explorer.exe", r"{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}\regedit.exe", "diskmgmt.msc", "https://example.com/explorer.exe", "notepad.exe", "ms-gamebar:", "windowsdefender://threat", "shell:RecycleBinFolder"] {
+        for t in ["", "ms-settings:windowsupdate", "ms-settings:personalization-colors", r"C:\Games\explorer.exe", r"{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}\regedit.exe", "diskmgmt.msc", "https://example.com/explorer.exe", "notepad.exe", "ms-gamebar:", "windowsdefender://threat", "shell:Downloads"] {
             assert_eq!(choose(t), None, "{t}");
         }
     }

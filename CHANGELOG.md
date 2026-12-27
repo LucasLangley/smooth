@@ -3,6 +3,12 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.6.111
+
+### New
+
+- With Smooth Apps installed, the Recycle Bin opens in Smooth Bin, from search.
+
 ## 0.6.110
 
 ### Changed
