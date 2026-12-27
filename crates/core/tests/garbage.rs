@@ -165,5 +165,6 @@ fn words_of_songs() {
                 let _ = (l.at(at), l.wait(at));
             }
         }
+        let _ = (lyrics::elsewhere(t, t), lyrics::pick(t, "Song", "Someone", 200.0));
     });
 }

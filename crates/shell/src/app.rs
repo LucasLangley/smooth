@@ -574,9 +574,9 @@ impl App {
             }
             Tick::Line => self.dirty |= topic::MEDIA,
             Tick::Lyrics => {
-                if let Some((song, url)) = self.lyrics_wanted() {
+                if let Some((song, url, seconds)) = self.lyrics_wanted() {
                     self.st.lyrics_for = Some(song.clone());
-                    jobs::lyrics(&self.link, song, url);
+                    jobs::lyrics(&self.link, song, url, seconds);
                 }
             }
             Tick::Stats => {
@@ -2141,14 +2141,14 @@ impl App {
     }
 
     /// The song whose words are to be asked for, once for every song.
-    fn lyrics_wanted(&self) -> Option<((String, String), String)> {
+    fn lyrics_wanted(&self) -> Option<((String, String), String, f64)> {
         let t = self.st.track.as_ref().filter(|t| t.playing && self.st.cfg.home.lyrics)?;
         let song = (t.title.clone(), t.artist.clone());
         if self.st.lyrics_for.as_ref() == Some(&song) {
             return None;
         }
         let url = smooth_core::lyrics::address(&t.title, &t.artist, t.duration)?;
-        Some((song, url))
+        Some((song, url, t.duration))
     }
 
     fn timer_done(&mut self) {

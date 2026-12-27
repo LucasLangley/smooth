@@ -370,10 +370,12 @@ pub fn calendars(link: &Link, urls: Vec<String>) {
 fn hash(s: &str) -> u64 {
     s.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))
 }
-pub fn lyrics(link: &Link, song: (String, String), url: String) {
+pub fn lyrics(link: &Link, song: (String, String), url: String, seconds: f64) {
     let link = link.clone();
     thread("lyrics", move || {
-        if let Some(l) = os::web::get_small(&url).ok().and_then(|t| lyrics::read(&t)) {
+        let (title, artist) = (&song.0, &song.1);
+        let other = || lyrics::pick(&os::web::get(&lyrics::elsewhere(title, artist)?).ok()?, title, artist, seconds);
+        if let Some(l) = os::web::get_small(&url).ok().and_then(|t| lyrics::read(&t)).or_else(other) {
             link.send(Msg::Lyrics(song, l));
         }
     });

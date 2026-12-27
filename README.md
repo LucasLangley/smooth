@@ -69,7 +69,7 @@ of their own (`timer 10`, `yt lo-fi`, `gh rust`), and the web. A right click on 
 its file is, or uninstalls it.
 
 **Lyrics** can run along with the song, in the pill and in the player. They come from [LRCLIB](https://lrclib.net), which is asked once
-for every song. Off until you switch them on under *Settings → Home*.
+for every song, and a second time under a shorter name when it does not know the exact one. Off until you switch them on under *Settings → Home*.
 
 **Alt+Tab** shows live windows. Type to filter, press a number to jump, Delete to close.
 

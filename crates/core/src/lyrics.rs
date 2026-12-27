@@ -34,9 +34,41 @@ pub fn address(title: &str, artist: &str, seconds: f64) -> Option<String> {
     Some(format!("https://lrclib.net/api/get?track_name={}&artist_name={}&duration={}", e(title), e(artist), seconds.round() as i64))
 }
 
+/// Where to look when LRCLIB does not know the song by exactly this name: it may have it as "Song (Something)".
+pub fn elsewhere(title: &str, artist: &str) -> Option<String> {
+    let (title, artist) = (core(title), artist.split([',', '&', ';']).next().unwrap_or("").trim());
+    let e = crate::search::encode;
+    (!title.is_empty() && !artist.is_empty()).then(|| format!("https://lrclib.net/api/search?track_name={}&artist_name={}", e(title), e(artist)))
+}
+/// Out of what was found there, the same song: the same name, one of its artists, and as long, or the moments would be wrong.
+pub fn pick(json: &str, title: &str, artist: &str, seconds: f64) -> Option<Lyrics> {
+    let all: Vec<Value> = serde_json::from_str(json).ok()?;
+    let (title, artist) = (plain(core(title)), plain(artist));
+    let text = |v: &Value, k: &str| plain(v.get(k).and_then(Value::as_str).unwrap_or(""));
+    let mut same: Vec<(f64, &Value)> = all
+        .iter()
+        .filter(|v| v.get("trackName").and_then(Value::as_str).is_some_and(|t| plain(core(t)) == title))
+        .filter(|v| Some(text(v, "artistName")).is_some_and(|a| !a.is_empty() && !artist.is_empty() && (a.contains(&artist) || artist.contains(&a))))
+        .filter_map(|v| Some(((v.get("duration")?.as_f64()? - seconds).abs(), v)))
+        .filter(|v| v.0 <= 3.0)
+        .collect();
+    same.sort_by(|a, b| a.0.total_cmp(&b.0));
+    same.into_iter().find_map(|v| words(v.1))
+}
+/// A title without what is in brackets behind it.
+fn core(title: &str) -> &str {
+    let end = [" (", " ["].iter().filter_map(|b| title.find(b)).min().unwrap_or(title.len());
+    title[..end].trim()
+}
+fn plain(s: &str) -> String {
+    s.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect()
+}
+
 /// What LRCLIB answers. Words without their moments are of no use here.
 pub fn read(json: &str) -> Option<Lyrics> {
-    let v: Value = serde_json::from_str(json).ok()?;
+    words(&serde_json::from_str(json).ok()?)
+}
+fn words(v: &Value) -> Option<Lyrics> {
     let mut lines = vec![];
     for line in v.get("syncedLyrics")?.as_str()?.lines() {
         // The same words may be sung more than once: [00:10.00][00:20.00]Again
@@ -88,6 +120,15 @@ mod tests {
         for (t, a, s) in [("", "b", 200.0), ("a", " ", 200.0), ("a", "b", 0.0), ("a", "b", f64::NAN), ("a", "b", 9000.0)] {
             assert_eq!(address(t, a, s), None);
         }
+    }
+    #[test]
+    fn finds_the_song_under_a_longer_name() {
+        assert_eq!(elsewhere("My Way (Official Video)", "A Band & B").unwrap(), "https://lrclib.net/api/search?track_name=My%20Way&artist_name=A%20Band");
+        assert_eq!((elsewhere("(x)", " & b"), elsewhere("", "a")), (None, None));
+        let one = |t: &str, a: &str, d: f64, w: &str| format!(r#"{{"trackName":"{t}","artistName":"{a}","duration":{d},"syncedLyrics":"[00:01.00]{w}"}}"#);
+        let all = format!("[{}]", [one("Other", "A Band", 157.0, "no"), one("My way (Toga)", "a band", 156.0, "yes"), one("My Way", "Someone", 157.0, "no"), one("My Way", "A Band", 190.0, "no")].join(","));
+        assert_eq!(pick(&all, "My Way", "A Band & B", 157.4).unwrap().at(2.0).0, "yes");
+        assert_eq!((pick(&all, "My Way", "A Band", 230.0), pick(&all, "My Way", "", 157.0), pick("{}", "a", "b", 1.0)), (None, None, None));
     }
     #[test]
     fn an_endless_answer_ends() {

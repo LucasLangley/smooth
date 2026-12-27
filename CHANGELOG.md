@@ -3,6 +3,12 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.6.107
+
+### New
+
+- Lyrics are found for more songs: also when LRCLIB has them under a longer name, like "Song (Something)".
+
 ## 0.6.106
 
 ### New
