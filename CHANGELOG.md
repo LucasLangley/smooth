@@ -5,6 +5,11 @@ those who use Smooth: what they will notice, in plain words.
 
 ## 0.6.103
 
+### New
+
+- With Smooth Apps installed, Win+R opens Smooth Run, and Win and + or − open Smooth Lens. Camera, Weather, Sticky Notes, To Do and tools such
+  as the Registry Editor, Disk Cleanup, Services and the on-screen keyboard open in the Smooth ones too, from search and from the bar.
+
 ### Fixed
 
 - With Smooth Apps installed, files found by search, and screenshots to draw on, open in those programs instead of the ones from

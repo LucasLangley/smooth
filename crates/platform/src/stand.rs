@@ -6,7 +6,7 @@ use windows::core::{HSTRING, PWSTR};
 use windows::Win32::UI::Shell::{AssocQueryStringW, ASSOCF_NONE, ASSOCSTR, ASSOCSTR_APPID, ASSOCSTR_EXECUTABLE};
 
 /// (what Windows knows its own program by, ours)
-const PAIRS: [(&str, &str); 11] = [
+const PAIRS: [(&str, &str); 16] = [
     ("Microsoft.Windows.Explorer", FILES),
     ("windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel", SETTINGS),
     ("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", "Smooth Calc.exe"),
@@ -18,7 +18,28 @@ const PAIRS: [(&str, &str); 11] = [
     ("Microsoft.WindowsSoundRecorder_8wekyb3d8bbwe!App", "Smooth Voice.exe"),
     ("Microsoft.WindowsTerminal_8wekyb3d8bbwe!App", "Smooth Terminal.exe"),
     ("Microsoft.Windows.Photos_8wekyb3d8bbwe!App", "Smooth Photos.exe"),
+    ("Microsoft.WindowsCamera_8wekyb3d8bbwe!App", "Smooth Camera.exe"),
+    ("Microsoft.BingWeather_8wekyb3d8bbwe!App", "Smooth Weather.exe"),
+    ("Microsoft.MicrosoftStickyNotes_8wekyb3d8bbwe!App", "Smooth Sticky.exe"),
+    ("Microsoft.Todos_8wekyb3d8bbwe!App", "Smooth Todo.exe"),
+    ("Microsoft.Windows.Shell.RunDialog", RUN),
 ];
+/// (a tool in the folders of Windows, ours, what to start it with)
+const TOOLS: [(&str, &str, &str); 11] = [
+    ("explorer.exe", FILES, ""),
+    ("taskmgr.exe", TASKS, ""),
+    ("regedit.exe", "Smooth Registry.exe", ""),
+    ("cleanmgr.exe", "Smooth Clean.exe", ""),
+    ("magnify.exe", LENS, ""),
+    ("osk.exe", "Smooth Keys.exe", ""),
+    ("charmap.exe", "Smooth Fonts.exe", "--caracteres"),
+    ("msinfo32.exe", MANAGE, "--pc"),
+    ("services.msc", MANAGE, "--servicos"),
+    ("eventvwr.exe", MANAGE, "--eventos"),
+    ("eventvwr.msc", MANAGE, "--eventos"),
+];
+/// How Windows writes its own folders in the names of apps: System32, and the one above it.
+const PLACES: [&str; 2] = ["{1ac14e77-02e7-4e5d-b744-2eb1ae5198b7}", "{f38bf404-1d43-42f2-9305-67de0b28fc23}"];
 /// Pages of the Windows settings that ours has too. The others still open in Windows.
 const PAGES: [(&str, &str); 12] = [
     ("", ""),
@@ -41,6 +62,13 @@ const TASKS: &str = "Smooth Tasks.exe";
 const EMOJI: &str = "Smooth Emoji.exe";
 const PAINT: &str = "Smooth Paint.exe";
 const FIND: &str = "Smooth Find.exe";
+const RUN: &str = "Smooth Run.exe";
+const LENS: &str = "Smooth Lens.exe";
+const MANAGE: &str = "Smooth Manage.exe";
+/// What Win+R, Win+Plus and Win+Minus ask for.
+pub const RUNS: &str = "Microsoft.Windows.Shell.RunDialog";
+pub const LARGER: &str = "smooth-lens:more";
+pub const SMALLER: &str = "smooth-lens:less";
 /// This and what to look for: a search of every file on the computer.
 pub const FINDING: &str = "smooth-find:";
 /// What Win+. asks for. Windows has no name of its own for it that could be started.
@@ -51,8 +79,11 @@ fn choose(target: &str) -> Option<(&'static str, &'static str)> {
     if let Some(page) = target.strip_prefix("ms-settings:") {
         return PAGES.iter().find(|p| p.0 == page).map(|p| (SETTINGS, p.1));
     }
-    if target == EMOJIS {
-        return Some((EMOJI, ""));
+    match target {
+        EMOJIS => return Some((EMOJI, "")),
+        LARGER => return Some((LENS, "--mais")),
+        SMALLER => return Some((LENS, "--menos")),
+        _ => {}
     }
     if target.starts_with("ms-screenclip:") {
         return Some((SNIP, "--agora"));
@@ -62,14 +93,12 @@ fn choose(target: &str) -> Option<(&'static str, &'static str)> {
     }
     let windows = std::env::var("SystemRoot").unwrap_or_default().to_lowercase();
     let t = target.to_lowercase();
-    let own = |name: &str| t == name || !windows.is_empty() && (t == format!("{windows}\\{name}") || t == format!("{windows}\\system32\\{name}"));
-    if own("explorer.exe") || t == "shell:mycomputerfolder" {
-        Some((FILES, ""))
-    } else if own("taskmgr.exe") {
-        Some((TASKS, ""))
-    } else {
-        None
+    if t == "shell:mycomputerfolder" {
+        return Some((FILES, ""));
     }
+    let (place, name) = t.rsplit_once('\\').unwrap_or(("", &t));
+    let own = place.is_empty() || PLACES.contains(&place) || !windows.is_empty() && (place == windows || place == format!("{windows}\\system32"));
+    TOOLS.iter().find(|x| own && x.0 == name).map(|x| (x.1, x.2))
 }
 /// What Windows would open a file of this kind with, if that is a program of its own we have one for. What somebody chose
 /// themselves stays.
@@ -108,12 +137,12 @@ fn installed(name: &str) -> Option<PathBuf> {
     let p = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(r"Programs\Smooth Apps").join(name);
     p.is_file().then_some(p)
 }
-/// The shortcuts of Windows we have a program for: files, settings, screenshot, tasks, emoji, and Print Screen, unless the user
-/// told Windows that this key is only for copying.
-pub fn keys() -> [bool; 6] {
-    let [a, b, snip, c, d] = [FILES, SETTINGS, SNIP, TASKS, EMOJI].map(|n| installed(n).is_some());
+/// The shortcuts of Windows we have a program for: files, settings, screenshot, tasks, emoji, Print Screen, unless the user
+/// told Windows that this key is only for copying, run, and the magnifier.
+pub fn keys() -> [bool; 8] {
+    let [a, b, snip, c, d, run, lens] = [FILES, SETTINGS, SNIP, TASKS, EMOJI, RUN, LENS].map(|n| installed(n).is_some());
     let print = util::reg_u32(windows::Win32::System::Registry::HKEY_CURRENT_USER, r"Control Panel\Keyboard", "PrintScreenKeyForSnippingEnabled") != Some(0);
-    [a, b, snip, c, d, snip && print]
+    [a, b, snip, c, d, snip && print, run, lens]
 }
 /// Is there a program of ours that knows every file?
 pub fn finds() -> bool {
@@ -150,6 +179,10 @@ mod tests {
         assert_eq!(choose("ms-screenclip:"), Some((SNIP, "--agora")));
         assert_eq!(choose(EMOJIS), Some((EMOJI, "")));
         assert_eq!(choose("shell:MyComputerFolder"), Some((FILES, "")));
+        assert_eq!(choose(r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\services.msc"), Some((MANAGE, "--servicos")));
+        assert_eq!(choose(r"{F38BF404-1D43-42F2-9305-67DE0B28FC23}\regedit.exe"), Some(("Smooth Registry.exe", "")));
+        assert_eq!(choose(RUNS), Some((RUN, "")));
+        assert_eq!(choose(SMALLER), Some((LENS, "--menos")));
     }
     #[test]
     fn opens_files_in_place_of_windows_only() {
@@ -164,7 +197,7 @@ mod tests {
     }
     #[test]
     fn leaves_the_rest_to_windows() {
-        for t in ["", "ms-settings:windowsupdate", "ms-settings:personalization-colors", r"C:\Games\explorer.exe", "https://example.com/explorer.exe", "notepad.exe", "ms-gamebar:", "shell:RecycleBinFolder"] {
+        for t in ["", "ms-settings:windowsupdate", "ms-settings:personalization-colors", r"C:\Games\explorer.exe", r"{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}\regedit.exe", "diskmgmt.msc", "https://example.com/explorer.exe", "notepad.exe", "ms-gamebar:", "shell:RecycleBinFolder"] {
             assert_eq!(choose(t), None, "{t}");
         }
     }

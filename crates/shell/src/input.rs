@@ -1110,10 +1110,15 @@ impl App {
             VK_E => "explorer.exe",
             VK_ESCAPE => "taskmgr.exe",
             VK_OEM_PERIOD => smooth_platform::stand::EMOJIS,
+            VK_OEM_PLUS | VK_ADD => smooth_platform::stand::LARGER,
+            VK_OEM_MINUS | VK_SUBTRACT => smooth_platform::stand::SMALLER,
             VK_R => {
                 self.close(false);
+                self.expect();
                 return util::thread("run", || {
-                    taskbar::run_dialog();
+                    if !smooth_platform::stand::start(smooth_platform::stand::RUNS) {
+                        taskbar::run_dialog();
+                    }
                 });
             }
             VK_D | VK_M => return self.show_desktop(),
@@ -1125,7 +1130,8 @@ impl App {
             self.close(false);
         }
         util::thread("open", move || {
-            if !smooth_platform::stand::start(program) && program != smooth_platform::stand::EMOJIS {
+            // Names of our own mean nothing to Windows.
+            if !smooth_platform::stand::start(program) && !program.starts_with("smooth-") {
                 util::run(program, "", false);
             }
         });

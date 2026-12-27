@@ -44,8 +44,9 @@ pub static ALT_TAB: AtomicBool = AtomicBool::new(false);
 pub static VOLUME: AtomicBool = AtomicBool::new(false);
 pub static CLIPS: AtomicBool = AtomicBool::new(false);
 pub static NOTES: AtomicBool = AtomicBool::new(false);
-/// Shortcuts of Windows we have a program of our own for: Win+E, Win+I, Win+Shift+S, Ctrl+Shift+Esc, Win+., Print Screen.
-pub static STAND: [AtomicBool; 6] = [const { AtomicBool::new(false) }; 6];
+/// Shortcuts of Windows we have a program of our own for: Win+E, Win+I, Win+Shift+S, Ctrl+Shift+Esc, Win+., Print Screen,
+/// Win+R, Win+Plus and Win+Minus.
+pub static STAND: [AtomicBool; 8] = [const { AtomicBool::new(false) }; 8];
 /// Set by the shell while the window switcher is open.
 pub static SWITCHING: AtomicBool = AtomicBool::new(false);
 static THREAD: AtomicU32 = AtomicU32::new(0);
@@ -117,7 +118,7 @@ struct On {
     clips: bool,
     notes: bool,
     /// See `STAND`.
-    stand: [bool; 6],
+    stand: [bool; 8],
     switching: bool,
     /// Windows refuses the keys we would slip in. Some games see to that, even while they are minimised. Then the only
     /// way to keep its Start menu closed is not to tell it about Win at all.
@@ -288,6 +289,8 @@ impl Machine {
                     0x49 if on.stand[1] && !self.shift => Some(Key::Native(vk, false)),
                     0x53 if on.stand[2] && self.shift => Some(Key::Native(vk, true)),
                     0xBE if on.stand[4] && !self.shift => Some(Key::Native(vk, false)),
+                    0x52 if on.stand[6] && !self.shift => Some(Key::Native(vk, false)),
+                    0xBB | 0x6B | 0xBD | 0x6D if on.stand[7] && !self.shift => Some(Key::Native(vk, false)),
                     _ if !on.win => None,
                     0x31..=0x39 => Some(Key::App(vk as usize - 0x31, self.shift)),
                     0x41 if !self.shift => Some(Key::Quick),
@@ -462,6 +465,9 @@ mod tests {
             (2, vec![(LWIN, true), (shift, true), (s, true), (s, false), (shift, false), (LWIN, false)], Key::Native(s, true)),
             (3, vec![(ctrl, true), (shift, true), (esc, true), (esc, false), (shift, false), (ctrl, false)], Key::Native(esc, true)),
             (4, vec![(LWIN, true), (dot, true), (dot, false), (LWIN, false)], Key::Native(dot, false)),
+            (6, vec![(LWIN, true), (VK_R.0, true), (VK_R.0, false), (LWIN, false)], Key::Native(VK_R.0, false)),
+            (7, vec![(LWIN, true), (VK_ADD.0, true), (VK_ADD.0, false), (LWIN, false)], Key::Native(VK_ADD.0, false)),
+            (7, vec![(LWIN, true), (VK_OEM_MINUS.0, true), (VK_OEM_MINUS.0, false), (LWIN, false)], Key::Native(VK_OEM_MINUS.0, false)),
             (5, vec![(VK_SNAPSHOT.0, true), (VK_SNAPSHOT.0, true), (VK_SNAPSHOT.0, false)], Key::Native(s, true)),
         ] {
             let mut on = ALL;
@@ -481,7 +487,7 @@ mod tests {
             assert!(v.iter().all(|v| !matches!(v.key, Some(Key::Native(..)))), "{with}");
         }
     }
-    const ALL: On = On { win_only: false, win: true, alt_tab: true, volume: true, clips: true, notes: true, stand: [false; 6], switching: false, deaf: false };
+    const ALL: On = On { win_only: false, win: true, alt_tab: true, volume: true, clips: true, notes: true, stand: [false; 8], switching: false, deaf: false };
     fn run(m: &mut Machine, on: &On, keys: &[(u16, bool)]) -> Vec<Verdict> {
         keys.iter().map(|k| m.step(k.0, k.1, on, 0, false)).collect()
     }
@@ -504,7 +510,7 @@ mod tests {
     }
     #[test]
     fn game_mode_keeps_win_combinations_native() {
-        let on = On { win_only: true, win: false, alt_tab: false, volume: false, clips: false, notes: false, stand: [false; 6], switching: false, deaf: false };
+        let on = On { win_only: true, win: false, alt_tab: false, volume: false, clips: false, notes: false, stand: [false; 8], switching: false, deaf: false };
         for win in [LWIN, VK_RWIN.0] {
             let press = [(win, true), (win, false)];
             assert_eq!(run(&mut Machine::default(), &on, &press)[1], Verdict { swallow: false, mask: true, key: Some(Key::Win) });
@@ -553,7 +559,7 @@ mod tests {
     #[test]
     fn game_switcher_works_with_or_without_start() {
         for win_only in [false, true] {
-            let on = On { win_only, win: false, alt_tab: true, volume: false, clips: false, notes: false, stand: [false; 6], switching: false, deaf: false };
+            let on = On { win_only, win: false, alt_tab: true, volume: false, clips: false, notes: false, stand: [false; 8], switching: false, deaf: false };
             let mut m = Machine::default();
             let start = run(&mut m, &on, &[(ALT, true), (TAB, true)]);
             assert_eq!(start[1], Verdict { swallow: true, mask: false, key: Some(Key::Switch(false)) });
