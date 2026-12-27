@@ -554,6 +554,27 @@ pub fn shot_place(st: &State) -> Option<Rect> {
     Some(rect(SHOT_GAP, (PILL_H - SHOT_H) / 2.0, w, SHOT_H))
 }
 
+/// The wave, and the buttons that work what is playing without opening the panel. Always there: showing them only under the
+/// pointer would move the bar.
+fn keys(f: &mut Flow, st: &State, t: &smooth_platform::media::Track) {
+    use smooth_platform::media::Cmd;
+    f.gap(10.0);
+    f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
+    f.gap(8.0);
+    let (gl, l) = if t.playing { (g::PAUSE, tr("Pause")) } else { (g::PLAY, tr("Play")) };
+    for (gl, l, cmd, can) in [(g::PREV, tr("Previous"), Cmd::Prev, t.can_prev), (gl, l, Cmd::Toggle, true), (g::NEXT, tr("Next"), Cmd::Next, t.can_next)] {
+        f.add(28.0, |ui, r| {
+            let r = r.center(28.0, 28.0);
+            if can {
+                ui.icon_button(r, gl, l, Act::Media(cmd));
+            } else {
+                ui.p.icon(gl, r, 15.0, ui.c.faint);
+            }
+        });
+    }
+    f.gap(8.0);
+}
+
 fn pill(f: &mut Flow, st: &State) {
     let c = f.c;
     match st.pill() {
@@ -608,9 +629,7 @@ fn pill(f: &mut Flow, st: &State) {
                     let (big, small) = if sung.is_empty() { (t.title.as_str(), t.artist.as_str()) } else { (sung, t.title.as_str()) };
                     super::home::line(ui, big, small, rect(r.x, 5.5, r.w, 36.0), 13.0);
                 });
-                f.gap(14.0);
-                f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
-                f.gap(16.0);
+                keys(f, st, t);
                 return;
             }
             let w = f.sh.measure(&t.title, 13.0, 600, None).0.max(f.sh.measure(&t.artist, 11.5, 400, None).0).ceil() + 2.0;
@@ -628,9 +647,7 @@ fn pill(f: &mut Flow, st: &State) {
                     ui.text(&t.artist, a, 11.5, 400, c.dim);
                 }
             });
-            f.gap(14.0);
-            f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
-            f.gap(16.0);
+            keys(f, st, t);
         }
         Pill::Timer => {
             let Some(t) = &st.timer else { return };
