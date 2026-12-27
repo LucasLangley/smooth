@@ -575,7 +575,7 @@ impl App {
             Tick::Line => self.dirty |= topic::MEDIA,
             Tick::Lyrics => {
                 if let Some((song, url, seconds)) = self.lyrics_wanted() {
-                    self.st.lyrics_for = Some(song.clone());
+                    self.st.lyrics_for = Some((song.clone(), seconds));
                     jobs::lyrics(&self.link, song, url, seconds);
                 }
             }
@@ -962,10 +962,10 @@ impl App {
                     self.cancel(Tick::Lyrics);
                 }
             }
-            Msg::Lyrics(song, words) => {
+            Msg::Lyrics(song, seconds, words) => {
                 // Switched off in the meantime, or another song by now?
-                if st.lyrics_for.as_ref() == Some(&song) {
-                    st.lyrics = Some((song, words));
+                if st.lyrics_for.as_ref().is_some_and(|f| f.0 == song && f.1 == seconds) {
+                    st.lyrics = Some((song, seconds, words));
                     self.dirty |= topic::MEDIA;
                 }
             }
@@ -2144,7 +2144,8 @@ impl App {
     fn lyrics_wanted(&self) -> Option<((String, String), String, f64)> {
         let t = self.st.track.as_ref().filter(|t| t.playing && self.st.cfg.home.lyrics)?;
         let song = (t.title.clone(), t.artist.clone());
-        if self.st.lyrics_for.as_ref() == Some(&song) {
+        // The same name may go on with another recording: the clip, or the song itself.
+        if self.st.lyrics_for.as_ref().is_some_and(|f| f.0 == song && smooth_core::lyrics::same_length(f.1, t.duration)) {
             return None;
         }
         let url = smooth_core::lyrics::address(&t.title, &t.artist, t.duration)?;

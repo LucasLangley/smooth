@@ -104,7 +104,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             let t = st.track.as_mut()?;
             (t.position, t.duration) = if name.ends_with("long") { (3001.0, 3100.0) } else { (60.0, 3100.0) };
             t.playing = true;
-            st.lyrics = Some(((t.title.clone(), t.artist.clone()), smooth_core::lyrics::read(words)?));
+            st.lyrics = Some(((t.title.clone(), t.artist.clone()), t.duration, smooth_core::lyrics::read(words)?));
             (st.timer, st.toast, st.code) = (None, None, None);
             if name == "lyrics" {
                 What::Home

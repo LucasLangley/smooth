@@ -48,7 +48,8 @@ impl PartialEq for Track {
         same_cover
             && (&self.app, &self.title, &self.artist, self.playing, self.duration, self.can_next, self.can_prev, self.can_seek, self.sources)
                 == (&o.app, &o.title, &o.artist, o.playing, o.duration, o.can_next, o.can_prev, o.can_seek, o.sources)
-            && (self.now() - o.now()).abs() < 1.5
+            // The words of a song are shown by this moment: more than this off is seen.
+            && (self.now() - o.now()).abs() < 0.25
     }
 }
 
@@ -327,4 +328,17 @@ pub fn start(post: Post<Option<Track>>, post_players: Post<Vec<Player>>) -> Send
         }
     });
     tx
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_small_correction_is_news() {
+        let at = Instant::now();
+        let t = |position| Track { app: "x".into(), title: "Song".into(), artist: "Someone".into(), cover: None, playing: true, position, duration: 200.0, at, can_next: true, can_prev: true, can_seek: true, sources: 1 };
+        assert!(t(10.0) == t(10.1), "the same moment, read twice");
+        assert!(t(10.0) != t(10.8), "the sound began later than was said");
+    }
 }

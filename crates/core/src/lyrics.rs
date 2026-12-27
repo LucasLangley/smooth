@@ -24,6 +24,11 @@ impl Lyrics {
     }
 }
 
+/// Whether a song of this length is the recording the words were asked for. The clip of a song has other moments.
+pub fn same_length(a: f64, b: f64) -> bool {
+    (a - b).abs() <= 3.0
+}
+
 /// Where to ask for a song. `None` if too little is known about it, or if it is too short to be one.
 pub fn address(title: &str, artist: &str, seconds: f64) -> Option<String> {
     let (title, artist) = (title.trim(), artist.trim());
@@ -50,7 +55,7 @@ pub fn pick(json: &str, title: &str, artist: &str, seconds: f64) -> Option<Lyric
         .filter(|v| v.get("trackName").and_then(Value::as_str).is_some_and(|t| plain(core(t)) == title))
         .filter(|v| Some(text(v, "artistName")).is_some_and(|a| !a.is_empty() && !artist.is_empty() && (a.contains(&artist) || artist.contains(&a))))
         .filter_map(|v| Some(((v.get("duration")?.as_f64()? - seconds).abs(), v)))
-        .filter(|v| v.0 <= 3.0)
+        .filter(|v| same_length(v.0, 0.0))
         .collect();
     same.sort_by(|a, b| a.0.total_cmp(&b.0));
     same.into_iter().find_map(|v| words(v.1))
@@ -107,6 +112,11 @@ mod tests {
         assert_eq!(l.at(13.0), ("", "Middle"), "nobody sings");
         assert_eq!(l.at(99.0), ("Again", ""));
         assert_eq!((l.wait(5.0), l.wait(12.0), l.wait(20.0)), (Some(0.5), Some(3.25), None));
+    }
+    #[test]
+    fn a_clip_is_another_recording() {
+        assert!(same_length(174.0, 173.2) && same_length(200.0, 203.0));
+        assert!(!same_length(174.0, 319.2) && !same_length(0.0, 200.0) && !same_length(f64::NAN, 200.0));
     }
     #[test]
     fn nothing_without_moments() {

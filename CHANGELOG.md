@@ -3,6 +3,13 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.6.109
+
+### Fixed
+
+- The lyrics in the pill keep time with the song: when the player corrects its position, even by less than a second, the bar follows.
+- When the clip of a song plays, which is longer or shorter, its lyrics are no longer shown at the wrong moments.
+
 ## 0.6.108
 
 ### New

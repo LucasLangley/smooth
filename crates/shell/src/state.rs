@@ -377,10 +377,10 @@ pub struct State {
     pub wanted: RefCell<HashSet<String>>,
 
     pub track: Option<os::media::Track>,
-    /// Title and artist, and the words of that song.
-    pub lyrics: Option<((String, String), Lyrics)>,
-    /// The song that was asked for last.
-    pub lyrics_for: Option<(String, String)>,
+    /// Title and artist, how long that recording is, and its words.
+    pub lyrics: Option<((String, String), f64, Lyrics)>,
+    /// The song that was asked for last, and its length.
+    pub lyrics_for: Option<((String, String), f64)>,
     pub players: Vec<os::media::Player>,
     pub cover: Option<(Arc<Pixels>, Rc<Bitmap>, Option<Color>)>,
     pub levels: [f32; os::audio::BANDS],
@@ -609,8 +609,8 @@ impl State {
     }
     /// The words of the song that is on, and where it is.
     pub fn words(&self) -> Option<(&Lyrics, f64)> {
-        let (t, (song, words)) = (self.track.as_ref()?, self.lyrics.as_ref()?);
-        (song.0 == t.title && song.1 == t.artist).then(|| (words, t.now()))
+        let (t, (song, long, words)) = (self.track.as_ref()?, self.lyrics.as_ref()?);
+        (song.0 == t.title && song.1 == t.artist && smooth_core::lyrics::same_length(*long, t.duration)).then(|| (words, t.now()))
     }
     pub fn pill(&self) -> Pill {
         let now = Instant::now();
@@ -707,6 +707,16 @@ mod tests {
         // With a single bar nothing may go missing.
         st.cfg.bar.all_screens = false;
         assert_eq!(shown(&st, 1), "pin0 a2 b1");
+    }
+    #[test]
+    fn the_words_belong_to_one_recording() {
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });
+        let track = |duration| os::media::Track { app: String::new(), title: "Song".into(), artist: "Someone".into(), cover: None, playing: false, position: 6.0, duration, at: Instant::now(), can_next: true, can_prev: true, can_seek: true, sources: 1 };
+        st.lyrics = Some((("Song".into(), "Someone".into()), 174.0, smooth_core::lyrics::read(r#"{"syncedLyrics":"[00:05.00]Here"}"#).unwrap()));
+        st.track = Some(track(173.4));
+        assert_eq!(st.words().map(|(l, at)| l.at(at).0), Some("Here"));
+        st.track = Some(track(319.2));
+        assert!(st.words().is_none(), "the clip of the same song is longer");
     }
     #[test]
     fn a_holiday_lasts_all_day() {

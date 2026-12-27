@@ -59,7 +59,7 @@ pub enum Msg {
     Events(Vec<Event>),
     Github(Vec<(Date, u8, u32)>),
     /// The words of the song with this title and artist.
-    Lyrics((String, String), Lyrics),
+    Lyrics((String, String), f64, Lyrics),
     Limits(Vec<Plan>, Found),
     Release(crate::update::Answer),
     /// How much of the new version is here, 0–1.
@@ -376,7 +376,7 @@ pub fn lyrics(link: &Link, song: (String, String), url: String, seconds: f64) {
         let (title, artist) = (&song.0, &song.1);
         let other = || lyrics::pick(&os::web::get(&lyrics::elsewhere(title, artist)?).ok()?, title, artist, seconds);
         if let Some(l) = os::web::get_small(&url).ok().and_then(|t| lyrics::read(&t)).or_else(other) {
-            link.send(Msg::Lyrics(song, l));
+            link.send(Msg::Lyrics(song, seconds, l));
         }
     });
 }
