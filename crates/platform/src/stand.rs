@@ -1,7 +1,9 @@
 //! Smooth Apps, a set of small programs that can stand in for those that come with Windows. Where one of
 //! them is installed the shell opens it instead; where it is not, everything stays as it is.
 use crate::util;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use windows::core::{HSTRING, PWSTR};
+use windows::Win32::UI::Shell::{AssocQueryStringW, ASSOCF_NONE, ASSOCSTR, ASSOCSTR_APPID, ASSOCSTR_EXECUTABLE};
 
 /// (what Windows knows its own program by, ours)
 const PAIRS: [(&str, &str); 11] = [
@@ -9,7 +11,7 @@ const PAIRS: [(&str, &str); 11] = [
     ("windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel", SETTINGS),
     ("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", "Smooth Calc.exe"),
     ("Microsoft.WindowsNotepad_8wekyb3d8bbwe!App", "Smooth Notes.exe"),
-    ("Microsoft.Paint_8wekyb3d8bbwe!App", "Smooth Paint.exe"),
+    ("Microsoft.Paint_8wekyb3d8bbwe!App", PAINT),
     ("Microsoft.WindowsAlarms_8wekyb3d8bbwe!App", "Smooth Clock.exe"),
     ("Microsoft.ScreenSketch_8wekyb3d8bbwe!App", SNIP),
     ("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic", "Smooth Play.exe"),
@@ -37,6 +39,7 @@ const SETTINGS: &str = "Smooth Settings.exe";
 const SNIP: &str = "Smooth Snip.exe";
 const TASKS: &str = "Smooth Tasks.exe";
 const EMOJI: &str = "Smooth Emoji.exe";
+const PAINT: &str = "Smooth Paint.exe";
 const FIND: &str = "Smooth Find.exe";
 /// This and what to look for: a search of every file on the computer.
 pub const FINDING: &str = "smooth-find:";
@@ -68,6 +71,39 @@ fn choose(target: &str) -> Option<(&'static str, &'static str)> {
         None
     }
 }
+/// What Windows would open a file of this kind with, if that is a program of its own we have one for. What somebody chose
+/// themselves stays.
+fn opener(app: &str, exe: &str, ext: &str) -> Option<&'static str> {
+    if let Some(p) = PAIRS.iter().find(|p| p.0.eq_ignore_ascii_case(app)) {
+        return Some(p.1);
+    }
+    match exe.to_lowercase().rsplit('\\').next()? {
+        "notepad.exe" | "wordpad.exe" => Some("Smooth Notes.exe"),
+        "mspaint.exe" => Some(PAINT),
+        "wmplayer.exe" => Some("Smooth Play.exe"),
+        // The browser that comes with Windows reads PDF for those who never chose anything.
+        "msedge.exe" if ext.eq_ignore_ascii_case("pdf") => Some("Smooth PDF.exe"),
+        _ => None,
+    }
+}
+fn file(path: &str) -> Option<PathBuf> {
+    let p = Path::new(path);
+    let ext = p.extension()?.to_str()?;
+    if !p.is_absolute() || !p.is_file() {
+        return None;
+    }
+    let ask = |what: ASSOCSTR| {
+        let mut b = [0u16; 1024];
+        let mut n = b.len() as u32;
+        let r = unsafe { AssocQueryStringW(ASSOCF_NONE, what, &HSTRING::from(format!(".{ext}")), windows::core::w!("open"), Some(PWSTR(b.as_mut_ptr())), &mut n) };
+        if r.is_ok() { String::from_utf16_lossy(&b[..b.iter().position(|c| *c == 0).unwrap_or(0)]) } else { String::new() }
+    };
+    installed(opener(&ask(ASSOCSTR_APPID), &ask(ASSOCSTR_EXECUTABLE), ext)?)
+}
+/// Open a picture to draw on it. False if our program for that is not there.
+pub fn draw(path: &str) -> bool {
+    installed(PAINT).is_some_and(|p| util::run(&p.to_string_lossy(), &format!("\"{path}\""), false))
+}
 fn installed(name: &str) -> Option<PathBuf> {
     let p = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(r"Programs\Smooth Apps").join(name);
     p.is_file().then_some(p)
@@ -87,6 +123,9 @@ pub fn finds() -> bool {
 pub fn start(target: &str) -> bool {
     if let Some(q) = target.strip_prefix(FINDING) {
         return installed(FIND).is_some_and(|p| util::run(&p.to_string_lossy(), &format!("\"{}\"", q.replace('"', "")), false));
+    }
+    if let Some(p) = file(target) {
+        return util::run(&p.to_string_lossy(), &format!("\"{target}\""), false);
     }
     choose(target).and_then(|(name, args)| Some((installed(name)?, args))).is_some_and(|(p, args)| util::run(&p.to_string_lossy(), args, false))
 }
@@ -111,6 +150,17 @@ mod tests {
         assert_eq!(choose("ms-screenclip:"), Some((SNIP, "--agora")));
         assert_eq!(choose(EMOJIS), Some((EMOJI, "")));
         assert_eq!(choose("shell:MyComputerFolder"), Some((FILES, "")));
+    }
+    #[test]
+    fn opens_files_in_place_of_windows_only() {
+        assert_eq!(opener("Microsoft.WindowsNotepad_8wekyb3d8bbwe!App", "", "txt"), Some("Smooth Notes.exe"));
+        assert_eq!(opener("", r"C:\Windows\System32\NOTEPAD.EXE", "ini"), Some("Smooth Notes.exe"));
+        assert_eq!(opener("", r"C:\Edge\msedge.exe", "pdf"), Some("Smooth PDF.exe"));
+        assert_eq!(opener("", r"C:\Edge\msedge.exe", "html"), None);
+        assert_eq!(opener("", r"C:\Code\code.exe", "txt"), None);
+        assert_eq!(opener("", "", "txt"), None);
+        assert_eq!(file("https://example.com/a.txt"), None);
+        assert_eq!(file(&std::env::var("SystemRoot").unwrap()), None);
     }
     #[test]
     fn leaves_the_rest_to_windows() {

@@ -3,6 +3,13 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.6.103
+
+### Fixed
+
+- With Smooth Apps installed, files found by search, and screenshots to draw on, open in those programs instead of the ones from
+  Microsoft. Programs you chose yourself stay.
+
 ## 0.6.102
 
 ### New

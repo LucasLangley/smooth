@@ -312,7 +312,7 @@ fn invoke(path: &str, part: &str) -> Result<()> {
         }
     }
 }
-/// Open a picture where it can be drawn on: in the Snipping Tool, or in whatever edits pictures here.
+/// Open a picture where it can be drawn on: in Smooth Paint, in the Snipping Tool, or in whatever edits pictures here.
 pub fn draw_on(path: &str) -> bool {
     unsafe {
         let snip = || -> Result<u32> {
@@ -321,7 +321,7 @@ pub fn draw_on(path: &str) -> bool {
             m.ActivateForFile(w!("Microsoft.ScreenSketch_8wekyb3d8bbwe!App"), &one, w!("open"))
         };
         // `ActivateForFile` comes second: with some versions it reports success and nothing opens.
-        open_with(path, "screensketch") || snip().is_ok() || crate::util::edit(path)
+        crate::stand::draw(path) || open_with(path, "screensketch") || snip().is_ok() || crate::util::edit(path)
     }
 }
 /// What a program that sends notifications calls itself; empty if nobody knows.
