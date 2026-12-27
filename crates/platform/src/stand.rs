@@ -72,6 +72,7 @@ const WRITE: &str = "Smooth Write.exe";
 const PEOPLE: &str = "Smooth People.exe";
 const RUN: &str = "Smooth Run.exe";
 const LENS: &str = "Smooth Lens.exe";
+const NIGHT: &str = "Smooth Night.exe";
 const MANAGE: &str = "Smooth Manage.exe";
 /// What Win+R, Win+Plus and Win+Minus ask for.
 pub const RUNS: &str = "Microsoft.Windows.Shell.RunDialog";
@@ -87,6 +88,9 @@ fn choose(target: &str) -> Option<(&'static str, &'static str)> {
     if let Some(page) = target.strip_prefix("ms-settings:") {
         if page == "apps-volume" {
             return Some((MIXER, ""));
+        }
+        if page == "nightlight" {
+            return Some((NIGHT, ""));
         }
         return PAGES.iter().find(|p| p.0 == page).map(|p| (SETTINGS, p.1));
     }
@@ -196,6 +200,7 @@ mod tests {
         assert_eq!(choose("ms-settings:"), Some((SETTINGS, "")));
         assert_eq!(choose("ms-settings:sound"), Some((SETTINGS, "som")));
         assert_eq!(choose("ms-settings:apps-volume"), Some((MIXER, "")));
+        assert_eq!(choose("ms-settings:nightlight"), Some((NIGHT, "")));
         assert_eq!(choose("ms-screenclip:"), Some((SNIP, "--agora")));
         assert_eq!(choose(EMOJIS), Some((EMOJI, "")));
         assert_eq!(choose("shell:MyComputerFolder"), Some((FILES, "")));
