@@ -34,6 +34,8 @@ pub struct Sound {
     pub device: String,
     pub devices: Vec<Device>,
     pub sessions: Vec<Session>,
+    /// How loud the player itself is, and whether it is muted. `None` if it cannot be told from the other programs.
+    pub own: Option<(f32, bool)>,
 }
 #[derive(Clone, Debug)]
 pub enum Cmd {
@@ -45,6 +47,10 @@ pub enum Cmd {
     Device(String),
     Session(String, f32),
     SessionMute(String, bool),
+    /// The player whose own volume is wanted, by its name in the media controls, and whether to follow it closely.
+    Player(String, bool),
+    /// How loud that player is, and whether it is muted.
+    Own(f32, bool),
     /// Keep the per-app list fresh; only while someone is looking at it.
     Watch(bool),
 }
@@ -236,6 +242,7 @@ pub fn start(post: Post<Sound>) -> Sender<Cmd> {
         let mut open: Option<(IMMDevice, IAudioEndpointVolume, String)> = None;
         let mut last = Sound::default();
         let mut watch = false;
+        let mut player = (String::new(), false);
         let mut next = Cmd::Refresh;
         // Taken from the queue, but not yet its turn.
         let mut kept = None;
@@ -280,6 +287,14 @@ pub fn start(post: Post<Sound>) -> Sender<Cmd> {
                             let _ = s.SetMute(*m, std::ptr::null());
                         }
                     }
+                    Cmd::Own(x, m) => {
+                        if !crate::stand::set_music_volume(&player.0, *x, *m) {
+                            for (_, s, _) in controls(d).unwrap_or_default().iter().filter(|c| is_of(&player.0, &c.2)) {
+                                let _ = s.SetMasterVolume(x.clamp(0.0, 1.0), std::ptr::null());
+                                let _ = s.SetMute(*m, std::ptr::null());
+                            }
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -293,14 +308,17 @@ pub fn start(post: Post<Sound>) -> Sender<Cmd> {
                     }
                 }
                 Cmd::Watch(w) => watch = *w,
+                Cmd::Player(app, close) => player = (app.clone(), *close),
                 _ => {}
             }
             let mut now = Sound { device: id, devices: devices(&e).unwrap_or_default(), ..Default::default() };
             if let Some((d, v, _)) = &open {
                 now.volume = v.GetMasterVolumeLevelScalar().unwrap_or(0.0);
                 now.muted = v.GetMute().is_ok_and(|m| m.as_bool());
+                let list = if watch || !player.0.is_empty() { sessions(d) } else { vec![] };
+                now.own = crate::stand::music_volume(&player.0).or_else(|| own_of(&player.0, &list));
                 if watch {
-                    now.sessions = sessions(d);
+                    now.sessions = list;
                 }
             }
             if now != last {
@@ -309,7 +327,7 @@ pub fn start(post: Post<Sound>) -> Sender<Cmd> {
             }
             next = match kept.take() {
                 Some(c) => c,
-                None => match if watch { rx.recv_timeout(Duration::from_millis(900)) } else { rx.recv().map_err(|_| RecvTimeoutError::Disconnected) } {
+                None => match if watch || player.1 { rx.recv_timeout(Duration::from_millis(900)) } else { rx.recv().map_err(|_| RecvTimeoutError::Disconnected) } {
                     Ok(c) => c,
                     Err(RecvTimeoutError::Timeout) => Cmd::Refresh,
                     Err(_) => break,
@@ -319,7 +337,7 @@ pub fn start(post: Post<Sound>) -> Sender<Cmd> {
             while let Ok(c) = rx.try_recv() {
                 match (&next, &c) {
                     (_, Cmd::Refresh) => {}
-                    (Cmd::Refresh, _) | (Cmd::Volume(_), Cmd::Volume(_)) => next = c,
+                    (Cmd::Refresh, _) | (Cmd::Volume(_), Cmd::Volume(_)) | (Cmd::Own(..), Cmd::Own(..)) => next = c,
                     (Cmd::Session(a, _), Cmd::Session(b, _)) if a == b => next = c,
                     (Cmd::Step(a), Cmd::Step(b)) => next = Cmd::Step(a + b),
                     _ => {
@@ -385,12 +403,17 @@ fn peak(d: &IMMDevice) -> f32 {
 }
 /// The player itself, then the usual output with any sound at all, then the loudest.
 fn rank(app: &str, playing: &[Session], peak: f32, usual: bool) -> (bool, bool, f32) {
-    let app = app.to_lowercase();
-    let its = |s: &Session| {
-        let stem = std::path::Path::new(&s.exe).file_stem().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
-        s.playing && stem.len() > 2 && app.contains(&stem)
-    };
-    (playing.iter().any(its), usual && peak > 0.0, peak)
+    (playing.iter().any(|s| s.playing && is_of(app, &s.exe)), usual && peak > 0.0, peak)
+}
+/// Whether a program is the one that `app` names in the media controls.
+fn is_of(app: &str, exe: &str) -> bool {
+    let stem = std::path::Path::new(exe).file_stem().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+    stem.len() > 2 && app.to_lowercase().contains(&stem)
+}
+/// How loud a player is among the programs with sound: the one that plays, if it has several.
+fn own_of(app: &str, list: &[Session]) -> Option<(f32, bool)> {
+    let its = || list.iter().filter(|s| is_of(app, &s.exe));
+    its().find(|s| s.playing).or_else(|| its().next()).map(|s| (s.volume, s.muted))
 }
 
 const N: usize = 1024;
@@ -572,6 +595,13 @@ mod tests {
         let mut d = Dance::default();
         let v = (0..90).filter_map(|_| d.step([-55.0; BANDS])).last().unwrap();
         assert!(v[0] < 0.3, "{v:?}");
+    }
+    #[test]
+    fn the_player_has_a_volume_of_its_own() {
+        let s = |exe: &str, volume, playing| Session { exe: exe.into(), volume, muted: false, playing };
+        let all = [s("", 0.9, true), s(r"C:\Games\game.exe", 0.8, true), s(r"C:\Old\Spotify.exe", 0.1, false), s(r"C:\Apps\Spotify.exe", 0.4, true)];
+        assert_eq!(own_of("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", &all), Some((0.4, false)));
+        assert_eq!((own_of("308046B0AF4A39CB", &all), own_of("", &all)), (None, None), "then it is the volume of everything");
     }
     #[test]
     fn the_player_decides_which_output() {

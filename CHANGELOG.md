@@ -3,6 +3,13 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.6.112
+
+### New
+
+- A button for the volume in the pill of the music. It changes only the player: Smooth Music itself, or the program in the volume
+  mixer. If the player cannot be told from the rest, it changes everything. The wheel works on the button too.
+
 ## 0.6.111
 
 ### New

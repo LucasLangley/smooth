@@ -219,9 +219,11 @@ pub fn net_glyph(st: &State) -> char {
     }
 }
 pub fn volume_glyph(st: &State) -> char {
-    let s = &st.sound;
-    match (s.volume * 100.0) as u32 {
-        _ if s.muted => g::MUTE,
+    glyph_of(st.sound.volume, st.sound.muted)
+}
+fn glyph_of(volume: f32, muted: bool) -> char {
+    match (volume * 100.0) as u32 {
+        _ if muted => g::MUTE,
         0 => g::VOLUME[0],
         1..=33 => g::VOLUME[1],
         34..=66 => g::VOLUME[2],
@@ -572,7 +574,27 @@ fn keys(f: &mut Flow, st: &State, t: &smooth_platform::media::Track) {
             }
         });
     }
+    f.add(28.0, |ui, r| {
+        let (v, muted) = st.own_volume();
+        let s = ui.icon_button(r.center(28.0, 28.0), glyph_of(v, muted), tr("Volume"), Act::Loud);
+        s.role = Role::Toggle(st.loud());
+    });
     f.gap(8.0);
+}
+/// How loud the player is, where its title was.
+fn loud(ui: &mut Ui, st: &State, r: Rect) {
+    let (v, muted) = st.own_volume();
+    let v = if muted { 0.0 } else { v };
+    let (c, mut r) = (ui.c, r.center(r.w, 24.0));
+    ui.right(&percent(v), r.cut_right(42.0), 12.5, 600, c.text);
+    let b = rect(r.x, r.cy() - 3.0, r.w, 6.0);
+    ui.p.fill(b, 3.0, c.track);
+    ui.p.fill(rect(b.x, b.y, (b.w * v).max(6.0), 6.0), 3.0, c.accent);
+    ui.p.circle(b.x + 7.0 + (b.w - 14.0) * v, b.cy(), 7.0, c.accent.mix(c.text, 0.35));
+    let s = ui.spot(r, tr("Volume"), 0.0, Act::Slide(Slide::Own));
+    s.role = Role::Slider;
+    s.glow = None;
+    s.value = v;
 }
 
 fn pill(f: &mut Flow, st: &State) {
@@ -625,6 +647,9 @@ fn pill(f: &mut Flow, st: &State) {
             if let Some((l, at)) = st.words() {
                 // Always as wide, or the bar would move with every line.
                 f.add(LYRICS_W, |ui, r| {
+                    if st.loud() {
+                        return loud(ui, st, r);
+                    }
                     let sung = l.at(at).0;
                     let (big, small) = if sung.is_empty() { (t.title.as_str(), t.artist.as_str()) } else { (sung, t.title.as_str()) };
                     super::home::line(ui, big, small, rect(r.x, 5.5, r.w, 36.0), 13.0);
@@ -633,8 +658,11 @@ fn pill(f: &mut Flow, st: &State) {
                 return;
             }
             let w = f.sh.measure(&t.title, 13.0, 600, None).0.max(f.sh.measure(&t.artist, 11.5, 400, None).0).ceil() + 2.0;
-            let shown = w.clamp(60.0, 210.0);
+            let shown = w.clamp(if st.loud() { 150.0 } else { 60.0 }, 210.0);
             f.add(shown, |ui, r| {
+                if st.loud() {
+                    return loud(ui, st, r);
+                }
                 let full = ui.p.measure(&t.title, 13.0, 600);
                 let (title, artist) = if t.artist.is_empty() { (r, None) } else { (rect(r.x, 6.0, r.w, 18.0), Some(rect(r.x, 23.0, r.w, 16.0))) };
                 let style = Ui::style(13.0, 600, c.text, Align::Left);

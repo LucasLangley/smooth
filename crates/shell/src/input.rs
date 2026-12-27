@@ -529,6 +529,16 @@ impl App {
                 let _ = self.to.audio.send(audio::Cmd::Volume(v));
                 self.dirty |= topic::SOUND;
             }
+            Slide::Own => {
+                if self.st.sound.own.is_none() {
+                    self.slide_to(&Slide::Volume, v);
+                } else {
+                    self.st.sound.own = Some((v, false));
+                    let _ = self.to.audio.send(audio::Cmd::Own(v, false));
+                }
+                self.st.loud_until = Some(Instant::now() + LOUD);
+                self.dirty |= topic::SOUND | topic::PILL;
+            }
             Slide::App(exe) => {
                 for x in self.st.sound.sessions.iter_mut().filter(|x| x.exe == *exe) {
                     x.volume = v;
@@ -606,7 +616,7 @@ impl App {
     fn wheel(&mut self, h: isize, delta: i32, sx: i32, sy: i32) {
         let Some(n) = self.index(h) else { return };
         let (x, y) = self.screens[n].desktop_point(sx, sy);
-        let Some((slot, _)) = self.screens[n].hit(&self.st, x, y) else { return };
+        let Some((slot, place)) = self.screens[n].hit(&self.st, x, y) else { return };
         let bar = matches!(self.screens[n].surface(slot).map(|s| &s.what), Some(What::Island(Island::Pill | Island::Status)));
         if bar {
             // Fine wheels send many small steps.
@@ -614,7 +624,17 @@ impl App {
             let steps = self.turned / 60;
             if steps != 0 {
                 self.turned -= steps * 60;
-                self.volume(steps);
+                // Over its button, or while it is there to be seen, the player gets louder and not everything.
+                let on_button = place.and_then(|p| self.screens[n].spot(slot, p)).is_some_and(|(s, _)| matches!(s.act, Act::Loud));
+                if on_button || self.st.loud() {
+                    if !self.st.loud() {
+                        self.follow_player(true);
+                    }
+                    let (v, muted) = self.st.own_volume();
+                    self.slide_to(&Slide::Own, (if muted { 0.0 } else { v } + steps as f32 / 40.0).clamp(0.0, 1.0));
+                } else {
+                    self.volume(steps);
+                }
             }
             return;
         }
@@ -625,6 +645,11 @@ impl App {
         self.hover = None;
         self.point(n, Some((x, y)));
         self.point_clip();
+    }
+    /// Tell the sound which player is heard, and whether someone looks at its volume.
+    pub fn follow_player(&self, close: bool) {
+        let app = self.st.track.as_ref().map_or(String::new(), |t| t.app.clone());
+        let _ = self.to.audio.send(audio::Cmd::Player(app, close));
     }
     /// Louder or quieter, and show how much.
     pub fn volume(&mut self, steps: i32) {

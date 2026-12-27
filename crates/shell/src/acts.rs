@@ -308,6 +308,12 @@ impl App {
                 let _ = self.to.audio.send(audio::Cmd::Watch(self.st.mixer));
                 self.dirty |= topic::SOUND;
             }
+            Act::Loud => {
+                let open = !self.st.loud();
+                self.st.loud_until = open.then(|| Instant::now() + LOUD);
+                self.follow_player(open);
+                self.dirty |= topic::PILL;
+            }
             Act::Mute => {
                 self.st.sound.muted ^= true;
                 let _ = self.to.audio.send(audio::Cmd::ToggleMute);

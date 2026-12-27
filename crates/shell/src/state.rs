@@ -122,12 +122,17 @@ pub enum Field {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Slide {
     Volume,
+    /// How loud the player is.
+    Own,
     Brightness(isize),
     App(String),
     Seek,
     Tint,
     IconSize,
 }
+
+/// How long the volume of the player stays in the pill after it was last touched.
+pub const LOUD: Duration = Duration::from_secs(4);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Session {
@@ -212,6 +217,8 @@ pub enum Act {
     Disconnect,
     Output(String),
     Mixer,
+    /// Shows or puts away how loud the player is, in the pill.
+    Loud,
     Mute,
     MuteApp(String, bool),
     Mode(os::power::Mode),
@@ -406,6 +413,8 @@ pub struct State {
     pub code: Option<Code>,
     pub shot: Option<Shot>,
     pub volume_until: Option<Instant>,
+    /// The pill has the volume of the player in place of its title.
+    pub loud_until: Option<Instant>,
     pub tray: Vec<os::tray::Icon>,
 
     pub weather: Option<Weather>,
@@ -497,6 +506,7 @@ impl State {
             code: None,
             shot: None,
             volume_until: None,
+            loud_until: None,
             tray: vec![],
             weather: None,
             towns: vec![],
@@ -611,6 +621,13 @@ impl State {
     pub fn words(&self) -> Option<(&Lyrics, f64)> {
         let (t, (song, long, words)) = (self.track.as_ref()?, self.lyrics.as_ref()?);
         (song.0 == t.title && song.1 == t.artist && smooth_core::lyrics::same_length(*long, t.duration)).then(|| (words, t.now()))
+    }
+    pub fn loud(&self) -> bool {
+        self.loud_until.is_some_and(|t| t > Instant::now())
+    }
+    /// How loud the player is, or everything if it cannot be told from the rest, and whether that is muted.
+    pub fn own_volume(&self) -> (f32, bool) {
+        self.sound.own.unwrap_or((self.sound.volume, self.sound.muted))
     }
     pub fn pill(&self) -> Pill {
         let now = Instant::now();

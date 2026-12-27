@@ -535,7 +535,7 @@ impl App {
         }
         // When does what the pill shows run out?
         let now = Instant::now();
-        let ends = [self.st.volume_until, self.st.toast.as_ref().map(|t| t.until), self.st.code.as_ref().map(|c| c.until), self.st.shot.map(|s| s.until)];
+        let ends = [self.st.volume_until, self.st.loud_until, self.st.toast.as_ref().map(|t| t.until), self.st.code.as_ref().map(|c| c.until), self.st.shot.map(|s| s.until)];
         if let Some(t) = ends.into_iter().flatten().filter(|t| *t > now).min() {
             self.cancel(Tick::Pill);
             self.at(Tick::Pill, t);
@@ -599,6 +599,13 @@ impl App {
             }
             Tick::Pill => {
                 let now = Instant::now();
+                if self.st.loud_until.is_some_and(|t| t <= now) {
+                    let held = matches!(&self.grab, crate::input::Grab::Slide(Slide::Own, ..));
+                    self.st.loud_until = held.then(|| now + LOUD);
+                    if !held {
+                        self.follow_player(false);
+                    }
+                }
                 if self.st.toast.as_ref().is_some_and(|t| t.until <= now) {
                     self.st.toast = None;
                 }
@@ -956,10 +963,17 @@ impl App {
                 }
                 let song = |t: &Option<os::media::Track>| t.as_ref().map(|t| (t.title.clone(), t.artist.clone()));
                 let another = song(&st.track) != song(&t);
+                let other = st.track.as_ref().map(|t| &t.app) != t.as_ref().map(|t| &t.app);
                 st.track = t;
                 self.dirty |= topic::MEDIA;
+                if other {
+                    st.sound.own = None;
+                }
                 if another {
                     self.cancel(Tick::Lyrics);
+                }
+                if other {
+                    self.follow_player(self.st.loud());
                 }
             }
             Msg::Lyrics(song, seconds, words) => {
@@ -980,8 +994,11 @@ impl App {
             }
             Msg::Sound(s) => {
                 // While a slider is being dragged it knows better.
-                let mine = matches!(&self.grab, crate::input::Grab::Slide(Slide::Volume | Slide::App(_), ..));
+                let mine = matches!(&self.grab, crate::input::Grab::Slide(Slide::Volume | Slide::Own | Slide::App(_), ..));
                 if !mine && st.sound != s {
+                    if st.sound.own != s.own {
+                        self.dirty |= topic::PILL;
+                    }
                     let turned = st.sound.device == s.device && (st.sound.volume, st.sound.muted) != (s.volume, s.muted);
                     st.sound = s;
                     self.dirty |= topic::SOUND;

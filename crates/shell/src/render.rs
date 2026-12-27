@@ -112,6 +112,12 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 What::Island(Island::Pill)
             }
         }
+        "pill-loud" => {
+            st.track.as_mut()?.playing = true;
+            (st.timer, st.toast, st.code) = (None, None, None);
+            st.loud_until = Some(Instant::now() + Duration::from_secs(60));
+            What::Island(Island::Pill)
+        }
         "start" => What::Start,
         "search" => {
             st.drafts.insert(Field::Search, TextBox::new("no"));
@@ -604,6 +610,7 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         device: "a".into(),
         devices: vec![dev("a", "Headphones", true), dev("b", "Desk speakers", false)],
         sessions: vec![ses(r"C:\Windows\explorer.exe", 0.8, false), ses(r"C:\Windows\notepad.exe", 0.4, true), ses("", 0.5, false)],
+        own: Some((0.35, false)),
     };
     let wifi = |s: &str, signal, secure, known, connected| os::net::Wifi { ssid: s.into(), signal, secure, known, connected, profile: String::new() };
     let bt = |n: &str, connected, battery| os::net::Bluetooth { name: n.into(), connected, battery };

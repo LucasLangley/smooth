@@ -3,7 +3,9 @@
 use crate::util;
 use std::path::{Path, PathBuf};
 use windows::core::{HSTRING, PWSTR};
+use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::Shell::{AssocQueryStringW, ASSOCF_NONE, ASSOCSTR, ASSOCSTR_APPID, ASSOCSTR_EXECUTABLE};
+use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, RegisterWindowMessageW, SendMessageTimeoutW, SMTO_ABORTIFHUNG};
 
 /// (what Windows knows its own program by, ours)
 const PAIRS: [(&str, &str); 17] = [
@@ -192,9 +194,46 @@ pub fn reveal(path: &str) -> bool {
     installed(FILES).is_some_and(|p| util::run(&p.to_string_lossy(), &format!("\"{path}\""), false))
 }
 
+const MUSIC: &str = "Smooth Music.exe";
+/// What Smooth Music understands and answers. Nothing: how loud is it? Else, set it. A volume goes as hundredths, one more so
+/// that nothing is something, and a thousand more if muted. An older Smooth Music does not answer.
+const DIAL: &str = "SmoothMusicVolume";
+fn dial(app: &str, say: usize) -> Option<usize> {
+    if !app.eq_ignore_ascii_case(MUSIC) {
+        return None;
+    }
+    unsafe {
+        let h = FindWindowW(&HSTRING::from("SmoothMusic"), None).ok()?;
+        let mut r = 0;
+        SendMessageTimeoutW(h, RegisterWindowMessageW(&HSTRING::from(DIAL)), WPARAM(say), LPARAM(0), SMTO_ABORTIFHUNG, 300, Some(&mut r));
+        Some(r).filter(|r| *r != 0)
+    }
+}
+fn packed(volume: f32, muted: bool) -> usize {
+    (volume.clamp(0.0, 1.0) * 100.0).round() as usize + 1 + if muted { 1000 } else { 0 }
+}
+fn unpacked(r: usize) -> (f32, bool) {
+    ((r % 1000).saturating_sub(1).min(100) as f32 / 100.0, r > 1000)
+}
+/// How loud Smooth Music is, if that is the player. Its sound comes from another program, so the mixer does not know.
+pub(crate) fn music_volume(app: &str) -> Option<(f32, bool)> {
+    dial(app, 0).map(unpacked)
+}
+pub(crate) fn set_music_volume(app: &str, volume: f32, muted: bool) -> bool {
+    dial(app, packed(volume, muted)).is_some()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_volume_survives_the_way() {
+        for v in [(0.0, false), (0.37, true), (1.0, false), (1.0, true), (0.0, true)] {
+            assert_eq!(unpacked(packed(v.0, v.1)), v);
+        }
+        assert!(dial("Spotify.exe", 0).is_none());
+    }
 
     #[test]
     fn knows_what_it_can_replace() {
