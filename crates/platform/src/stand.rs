@@ -25,7 +25,7 @@ const PAIRS: [(&str, &str); 16] = [
     ("Microsoft.Windows.Shell.RunDialog", RUN),
 ];
 /// (a tool in the folders of Windows, ours, what to start it with)
-const TOOLS: [(&str, &str, &str); 13] = [
+const TOOLS: [(&str, &str, &str); 16] = [
     ("explorer.exe", FILES, ""),
     ("taskmgr.exe", TASKS, ""),
     ("regedit.exe", "Smooth Registry.exe", ""),
@@ -35,6 +35,9 @@ const TOOLS: [(&str, &str, &str); 13] = [
     ("magnify.exe", LENS, ""),
     ("osk.exe", "Smooth Keys.exe", ""),
     ("charmap.exe", "Smooth Fonts.exe", "--caracteres"),
+    ("sndvol.exe", MIXER, ""),
+    ("write.exe", WRITE, ""),
+    ("wordpad.exe", WRITE, ""),
     ("msinfo32.exe", MANAGE, "--pc"),
     ("services.msc", MANAGE, "--servicos"),
     ("eventvwr.exe", MANAGE, "--eventos"),
@@ -64,6 +67,9 @@ const TASKS: &str = "Smooth Tasks.exe";
 const EMOJI: &str = "Smooth Emoji.exe";
 const PAINT: &str = "Smooth Paint.exe";
 const FIND: &str = "Smooth Find.exe";
+const MIXER: &str = "Smooth Mixer.exe";
+const WRITE: &str = "Smooth Write.exe";
+const PEOPLE: &str = "Smooth People.exe";
 const RUN: &str = "Smooth Run.exe";
 const LENS: &str = "Smooth Lens.exe";
 const MANAGE: &str = "Smooth Manage.exe";
@@ -79,6 +85,9 @@ pub const EMOJIS: &str = "smooth-emoji:";
 /// Which program of ours to start for this, and with what.
 fn choose(target: &str) -> Option<(&'static str, &'static str)> {
     if let Some(page) = target.strip_prefix("ms-settings:") {
+        if page == "apps-volume" {
+            return Some((MIXER, ""));
+        }
         return PAGES.iter().find(|p| p.0 == page).map(|p| (SETTINGS, p.1));
     }
     match target {
@@ -109,7 +118,15 @@ fn opener(app: &str, exe: &str, ext: &str) -> Option<&'static str> {
         return Some(p.1);
     }
     match exe.to_lowercase().rsplit('\\').next()? {
-        "notepad.exe" | "wordpad.exe" => Some("Smooth Notes.exe"),
+        "notepad.exe" => Some("Smooth Notes.exe"),
+        "wordpad.exe" => Some(WRITE),
+        // Nothing opens it: Windows would ask what to use.
+        "openwith.exe" | "" if app.is_empty() => match ext.to_lowercase().as_str() {
+            "rtf" | "docx" => Some(WRITE),
+            "vcf" => Some(PEOPLE),
+            "ics" => Some("Smooth Calendar.exe"),
+            _ => None,
+        },
         "mspaint.exe" => Some(PAINT),
         "wmplayer.exe" => Some("Smooth Play.exe"),
         // The browser that comes with Windows reads PDF for those who never chose anything.
@@ -178,6 +195,7 @@ mod tests {
         assert_eq!(choose(&format!("{root}\\System32\\Taskmgr.exe")), Some((TASKS, "")));
         assert_eq!(choose("ms-settings:"), Some((SETTINGS, "")));
         assert_eq!(choose("ms-settings:sound"), Some((SETTINGS, "som")));
+        assert_eq!(choose("ms-settings:apps-volume"), Some((MIXER, "")));
         assert_eq!(choose("ms-screenclip:"), Some((SNIP, "--agora")));
         assert_eq!(choose(EMOJIS), Some((EMOJI, "")));
         assert_eq!(choose("shell:MyComputerFolder"), Some((FILES, "")));
@@ -194,6 +212,9 @@ mod tests {
         assert_eq!(opener("", r"C:\Edge\msedge.exe", "html"), None);
         assert_eq!(opener("", r"C:\Code\code.exe", "txt"), None);
         assert_eq!(opener("", "", "txt"), None);
+        assert_eq!(opener("", r"C:\Windows\System32\OpenWith.exe", "rtf"), Some(WRITE));
+        assert_eq!(opener("", r"C:\Office\WINWORD.EXE", "docx"), None);
+        assert_eq!(opener("Other.Editor!App", "", "docx"), None);
         assert_eq!(file("https://example.com/a.txt"), None);
         assert_eq!(file(&std::env::var("SystemRoot").unwrap()), None);
     }
