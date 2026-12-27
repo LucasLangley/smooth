@@ -236,6 +236,7 @@ Desktop = Área de Trabalho
 Downloads = Downloads
 Documents = Documentos
 Videos = Vídeos
+Camera Roll = Imagens da Câmera
 Device Manager = Gerenciador de Dispositivos
 Disk Management = Gerenciamento de Disco
 Network connections = Conexões de rede

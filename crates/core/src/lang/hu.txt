@@ -233,6 +233,7 @@ Desktop = Asztal
 Downloads = Letöltések
 Documents = Dokumentumok
 Videos = Videók
+Camera Roll = Filmtekercs
 Device Manager = Eszközkezelő
 Disk Management = Lemezkezelés
 Network connections = Hálózati kapcsolatok

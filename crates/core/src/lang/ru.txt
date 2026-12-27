@@ -232,6 +232,7 @@ Desktop = Рабочий стол
 Downloads = Загрузки
 Documents = Документы
 Videos = Видео
+Camera Roll = Пленка
 Device Manager = Диспетчер устройств
 Disk Management = Управление дисками
 Network connections = Сетевые подключения

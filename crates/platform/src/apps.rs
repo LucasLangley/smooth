@@ -513,11 +513,11 @@ impl Drop for Source {
     }
 }
 
-/// The folders everybody has, by their English names, wherever the user keeps them.
+/// The folders everybody has, and those Windows makes itself and shows under another name than the one on the disk, by their English names, wherever the user keeps them.
 pub fn folders() -> Vec<(&'static str, String)> {
-    [("Desktop", &FOLDERID_Desktop), ("Downloads", &FOLDERID_Downloads), ("Documents", &FOLDERID_Documents), ("Pictures", &FOLDERID_Pictures), ("Music", &FOLDERID_Music), ("Videos", &FOLDERID_Videos)]
+    [("Desktop", &FOLDERID_Desktop), ("Downloads", &FOLDERID_Downloads), ("Documents", &FOLDERID_Documents), ("Pictures", &FOLDERID_Pictures), ("Music", &FOLDERID_Music), ("Videos", &FOLDERID_Videos), ("Screenshots", &FOLDERID_Screenshots), ("Camera Roll", &FOLDERID_CameraRoll)]
         .into_iter()
-        .filter_map(|(n, id)| Some((n, known_dir(id)?.to_string_lossy().into_owned())))
+        .filter_map(|(n, id)| Some((n, known_dir(id).filter(|p| p.is_dir())?.to_string_lossy().into_owned())))
         .collect()
 }
 fn known_dir(id: &GUID) -> Option<PathBuf> {

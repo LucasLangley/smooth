@@ -233,6 +233,7 @@ Desktop = Bureau
 Downloads = Téléchargements
 Documents = Documents
 Videos = Vidéos
+Camera Roll = Pellicule
 Device Manager = Gestionnaire de périphériques
 Disk Management = Gestion des disques
 Network connections = Connexions réseau

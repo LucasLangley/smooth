@@ -236,6 +236,7 @@ Desktop = Màn hình nền
 Downloads = Tải xuống
 Documents = Tài liệu
 Videos = Video
+Camera Roll = Cuộn phim
 Device Manager = Trình quản lý thiết bị
 Disk Management = Quản lý đĩa
 Network connections = Kết nối mạng

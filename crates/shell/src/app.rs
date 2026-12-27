@@ -1120,7 +1120,8 @@ impl App {
             Msg::Files(q, v) => {
                 if st.draft(Field::Search).trim() == q {
                     st.results.retain(|h| !matches!(h.icon, IconRef::File(_)));
-                    st.results.extend(v.iter().map(crate::search::file_hit));
+                    // The user's own folders are there already, under the name Windows gives them.
+                    st.results.extend(v.iter().filter(|f| !st.folders.iter().any(|(_, p)| p.eq_ignore_ascii_case(&f.path))).map(crate::search::file_hit));
                     crate::search::sort(&mut st.results);
                     self.dirty |= topic::SEARCH;
                 }

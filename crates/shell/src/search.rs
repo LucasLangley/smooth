@@ -67,6 +67,8 @@ const SAID: &[(&str, &str)] = &[
     ("Screenshot", "print screen capture snip captura tela printar recorte"),
     ("Downloads", "downloaded baixados baixado"),
     ("Pictures", "photos fotos imagens"),
+    ("Screenshots", "captures prints capturas tela"),
+    ("Camera Roll", "camera"),
     ("Shut down", "turn off desligar"),
     ("Restart", "reboot reiniciar"),
     ("Task Manager", "processes processos travado"),
@@ -76,8 +78,10 @@ fn fits(q: &str, name: &'static str) -> Option<i32> {
     let by_name = search::score(q, tr(name)).max(search::score(q, name));
     let said = || {
         let said = SAID.iter().find(|s| s.0 == name)?.1;
-        // Half a word says too little here.
-        (q.chars().count() >= 3).then(|| search::score(q, said)).flatten().filter(|s| *s >= 500).map(|_| 420)
+        // "capturas de tela": the small words say nothing, and half a word says too little here.
+        let small = |w: &&str| ["de", "da", "do", "das", "dos", "of", "the"].contains(&w.to_lowercase().as_str());
+        let mut words = q.split_whitespace().filter(|w| !small(w)).peekable();
+        (q.chars().count() >= 3 && words.peek().is_some() && words.all(|w| search::score(w, said).is_some_and(|s| s >= 500))).then_some(420)
     };
     by_name.filter(|s| *s > 250).or_else(said).or(by_name)
 }
@@ -213,7 +217,7 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
     }
     for (name, path) in &st.folders {
         if let Some(s) = fits(q, name) {
-            let mut h = hit(tr(name), path, IconRef::Glyph(g::FOLDER), tr("Folder"), Act::Url(path.clone()), s - 20);
+            let mut h = hit(tr(name), path, IconRef::Glyph(g::FOLDER), tr("Folder"), Act::Url(path.clone()), s - 35);
             h.more = vec![(g::COPY, tr("Copy the path"), Act::Copy(path.clone()))];
             v.push(h);
         }
@@ -316,7 +320,7 @@ mod tests {
                 }
             }
         }
-        let mut all: Vec<String> = PAGES.iter().map(|p| p.0).chain(PLACES.map(|p| p.0)).chain(["Desktop", "Downloads", "Documents", "Pictures", "Music", "Videos"]).map(String::from).collect();
+        let mut all: Vec<String> = PAGES.iter().map(|p| p.0).chain(PLACES.map(|p| p.0)).chain(["Desktop", "Downloads", "Documents", "Pictures", "Music", "Videos", "Screenshots", "Camera Roll"]).map(String::from).collect();
         walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut all);
         all.retain(|t| !t.contains("\").skip"));
         assert!(all.len() > 300);
@@ -326,9 +330,9 @@ mod tests {
     #[test]
     fn what_windows_has_is_found_by_any_name() {
         let mut st = state();
-        st.folders = vec![("Downloads", r"D:\Down".into())];
+        st.folders = vec![("Downloads", r"D:\Down".into()), ("Pictures", r"D:\Pic".into()), ("Screenshots", r"D:\Pic\Screenshots".into())];
         let first = |st: &State, q: &str| results(st, q)[0].title.clone();
-        for (q, want) in [("recycle", "Recycle Bin"), ("lixeira", "Recycle Bin"), ("lixo", "Recycle Bin"), ("recylce", "Recycle Bin"), ("meu computador", "This PC"), ("brilho", "Display"), ("impressora", "Printers and scanners"), ("desinstalar", "Installed apps"), ("antivirus", "Windows Security"), ("baixados", "Downloads"), ("downl", "Downloads"), ("driver", "Device Manager"), ("wifi", "Wi-Fi")] {
+        for (q, want) in [("recycle", "Recycle Bin"), ("lixeira", "Recycle Bin"), ("lixo", "Recycle Bin"), ("recylce", "Recycle Bin"), ("meu computador", "This PC"), ("brilho", "Display"), ("impressora", "Printers and scanners"), ("desinstalar", "Installed apps"), ("antivirus", "Windows Security"), ("baixados", "Downloads"), ("downl", "Downloads"), ("screenshots", "Screenshots"), ("capturas de tela", "Screenshots"), ("prints", "Screenshots"), ("screenshot", "Screenshot"), ("driver", "Device Manager"), ("wifi", "Wi-Fi")] {
             assert_eq!(first(&st, q), want, "{q}");
         }
         assert!(!results(&st, "lixeira").iter().any(|h| h.title == "Search all files"));

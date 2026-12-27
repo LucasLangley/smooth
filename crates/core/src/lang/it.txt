@@ -232,6 +232,7 @@ Desktop = Desktop
 Downloads = Download
 Documents = Documenti
 Videos = Video
+Camera Roll = Rullino
 Device Manager = Gestione dispositivi
 Disk Management = Gestione disco
 Network connections = Connessioni di rete

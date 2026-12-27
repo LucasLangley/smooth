@@ -232,6 +232,7 @@ Desktop = Pulpit
 Downloads = Pobrane
 Documents = Dokumenty
 Videos = Wideo
+Camera Roll = Z aparatu
 Device Manager = Menedżer urządzeń
 Disk Management = Zarządzanie dyskami
 Network connections = Połączenia sieciowe

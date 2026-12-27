@@ -7,7 +7,7 @@ those who use Smooth: what they will notice, in plain words.
 
 ### New
 
-- Search finds the Recycle Bin, This PC, your own folders and more tools of Windows, also by what people call them: "trash", "brightness"
+- Search finds the Recycle Bin, This PC, your own folders, Screenshots too, and more tools of Windows, also by what people call them: "trash", "brightness"
   or "uninstall". A slip of the finger is forgiven, and the web comes last.
 - With Smooth Find installed, search can go on through every file on the computer.
 - With Smooth Apps installed, Print Screen opens Smooth Snip and Win+. opens Smooth Emoji.

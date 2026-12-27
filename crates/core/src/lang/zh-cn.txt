@@ -235,6 +235,7 @@ Desktop = 桌面
 Downloads = 下载
 Documents = 文档
 Videos = 视频
+Camera Roll = 本机照片
 Device Manager = 设备管理器
 Disk Management = 磁盘管理
 Network connections = 网络连接

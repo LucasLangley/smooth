@@ -235,6 +235,7 @@ Desktop = デスクトップ
 Downloads = ダウンロード
 Documents = ドキュメント
 Videos = ビデオ
+Camera Roll = カメラ ロール
 Device Manager = デバイス マネージャー
 Disk Management = ディスクの管理
 Network connections = ネットワーク接続

@@ -233,6 +233,7 @@ Desktop = Desktop
 Downloads = Downloads
 Documents = Dokumente
 Videos = Videos
+Camera Roll = Eigene Aufnahmen
 Device Manager = Geräte-Manager
 Disk Management = Datenträgerverwaltung
 Network connections = Netzwerkverbindungen

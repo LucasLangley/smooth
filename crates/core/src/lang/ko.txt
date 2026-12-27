@@ -234,6 +234,7 @@ Desktop = 바탕 화면
 Downloads = 다운로드
 Documents = 문서
 Videos = 동영상
+Camera Roll = 카메라 앨범
 Device Manager = 장치 관리자
 Disk Management = 디스크 관리
 Network connections = 네트워크 연결

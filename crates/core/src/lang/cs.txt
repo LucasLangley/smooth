@@ -233,6 +233,7 @@ Desktop = Plocha
 Downloads = Stažené soubory
 Documents = Dokumenty
 Videos = Videa
+Camera Roll = Z fotoaparátu
 Device Manager = Správce zařízení
 Disk Management = Správa disků
 Network connections = Síťová připojení

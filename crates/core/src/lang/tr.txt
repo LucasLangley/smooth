@@ -235,6 +235,7 @@ Desktop = Masaüstü
 Downloads = İndirilenler
 Documents = Belgeler
 Videos = Videolar
+Camera Roll = Film Rulosu
 Device Manager = Aygıt Yöneticisi
 Disk Management = Disk Yönetimi
 Network connections = Ağ bağlantıları
