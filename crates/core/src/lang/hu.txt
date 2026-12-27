@@ -565,3 +565,5 @@ km/h = km/h
 10 s = 10 mp
 20 s = 20 mp
 Auto = Auto
+Before other programs = A többi program előtt
+Starts right at sign-in. Windows asks for permission once = Rögtön bejelentkezéskor indul. A Windows egyszer kér engedélyt

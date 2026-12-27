@@ -564,3 +564,5 @@ km/h = км/ч
 10 s = 10 с
 20 s = 20 с
 Auto = Авто
+Before other programs = Раньше других программ
+Starts right at sign-in. Windows asks for permission once = Запускается сразу при входе. Windows один раз спросит разрешение

@@ -33,7 +33,7 @@ fn wrong(m: impl std::fmt::Display) -> Error {
 
 pub fn autostart() -> bool {
     let off = util::reg_bytes(HKEY_CURRENT_USER, APPROVED, APP).is_some_and(|b| b.first().is_some_and(|b| b & 1 != 0));
-    !off && util::reg_text(HKEY_CURRENT_USER, RUN, APP).is_some()
+    !off && util::reg_text(HKEY_CURRENT_USER, RUN, APP).is_some() || crate::early::on()
 }
 pub fn set_autostart(on: bool) -> Done {
     util::reg_delete(HKEY_CURRENT_USER, APPROVED, APP);
@@ -41,8 +41,18 @@ pub fn set_autostart(on: bool) -> Done {
         util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &format!("\"{}\"", exe().display()))
     } else {
         util::reg_delete(HKEY_CURRENT_USER, RUN, APP);
-        Ok(())
+        crate::early::remove()
     }
+}
+/// One way to start is enough.
+pub fn set_early(on: bool) -> Done {
+    if on {
+        util::reg_delete(HKEY_CURRENT_USER, RUN, APP);
+        util::reg_delete(HKEY_CURRENT_USER, APPROVED, APP);
+        return Ok(());
+    }
+    crate::early::remove()?;
+    set_autostart(true)
 }
 
 fn folder(var: &str, rest: &str) -> PathBuf {

@@ -166,6 +166,10 @@ pub fn cover_again() {
         }
     });
 }
+/// Whether Explorer has a taskbar already.
+pub fn there() -> bool {
+    !explorer_bars().is_empty()
+}
 /// Put everything back, without waiting for Explorer longer than that. The guard does what is not done by then.
 pub fn give_back(time: Duration) {
     ask(restore);

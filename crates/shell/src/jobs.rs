@@ -44,6 +44,8 @@ pub enum Msg {
     Icon(String, Option<Pixels>),
     /// The id and the name of an app that is gone, or what went wrong.
     Uninstalled(String, String, Result<(), String>),
+    /// Starting early: whether it is so now, or what went wrong.
+    Early(Result<bool, String>),
     Apps(Vec<os::apps::App>),
     /// Installed apps changed on this computer.
     AppsChanged,
@@ -279,6 +281,14 @@ pub fn uninstall(link: &Link, a: os::apps::App) {
             Err(e) => Err(e),
         };
         link.send(Msg::Uninstalled(a.id, a.name, done));
+    });
+}
+/// An administrator is asked, which takes as long as it takes.
+pub fn early(link: &Link) {
+    let link = link.clone();
+    thread("early", move || {
+        let done = crate::early::ask().and_then(|yes| if yes { crate::install::set_early(true).map(|()| true) } else { Ok(false) });
+        link.send(Msg::Early(done.map_err(|e| e.message())));
     });
 }
 pub fn describe(link: &Link, exe: String) {

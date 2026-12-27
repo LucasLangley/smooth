@@ -267,6 +267,7 @@ impl App {
         st.battery = power::battery();
         st.claude_ready = crate::install::claude_ready();
         st.autostart = crate::install::autostart();
+        st.early = crate::early::on();
         let to = Services {
             audio: audio::start(link.post(Msg::Sound)),
             media: media::start(link.post(Msg::Track), link.post(Msg::Players)),
@@ -1082,6 +1083,14 @@ impl App {
             Msg::AppsChanged => {
                 self.apps_changed(1200);
             }
+            Msg::Early(done) => {
+                match &done {
+                    Err(e) => self.say(tr("That did not work"), e),
+                    Ok(on) => self.st.early = *on,
+                }
+                self.st.autostart = crate::install::autostart();
+                self.dirty |= topic::VIEW;
+            }
             Msg::Uninstalled(_, name, Err(e)) => self.say(&format!("{}: {name}", tr("That did not work")), &e),
             Msg::Uninstalled(id, name, Ok(())) => {
                 st.apps.retain(|a| a.id != id);
@@ -1779,6 +1788,7 @@ impl App {
                     self.st.drafts.insert(f, TextBox::new(t));
                 }
                 self.st.autostart = crate::install::autostart();
+                self.st.early = crate::early::on();
                 self.st.claude_ready = crate::install::claude_ready();
             }
             _ => {}

@@ -568,3 +568,5 @@ km/h = km/h
 10 s = 10 giây
 20 s = 20 giây
 Auto = Tự động
+Before other programs = Trước các chương trình khác
+Starts right at sign-in. Windows asks for permission once = Khởi động ngay khi đăng nhập. Windows hỏi quyền một lần

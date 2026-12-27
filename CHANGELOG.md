@@ -3,6 +3,13 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.6.102
+
+### New
+
+- Settings → General → *Before other programs*: Smooth is there right at sign-in, instead of waiting in line with the other startup
+  programs. Windows asks for permission once.
+
 ## 0.6.101
 
 ### New

@@ -384,6 +384,15 @@ impl App {
                     self.say(tr("That did not work"), &e.message());
                 }
                 self.st.autostart = crate::install::autostart();
+                self.st.early = crate::early::on();
+                self.dirty |= topic::VIEW;
+            }
+            Act::Early(true) => jobs::early(&self.link),
+            Act::Early(false) => {
+                if let Err(e) = crate::install::set_early(false) {
+                    self.say(tr("That did not work"), &e.message());
+                }
+                self.st.early = crate::early::on();
                 self.dirty |= topic::VIEW;
             }
             Act::Claude(to) => {

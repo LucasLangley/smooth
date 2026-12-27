@@ -567,3 +567,5 @@ km/h = km/h
 10 s = 10 秒
 20 s = 20 秒
 Auto = 自动
+Before other programs = 先于其他程序
+Starts right at sign-in. Windows asks for permission once = 登录后立即启动。Windows 会请求一次许可

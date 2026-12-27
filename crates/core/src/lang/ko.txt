@@ -566,3 +566,5 @@ km/h = km/h
 10 s = 10초
 20 s = 20초
 Auto = 자동
+Before other programs = 다른 프로그램보다 먼저
+Starts right at sign-in. Windows asks for permission once = 로그인하면 바로 시작합니다. Windows가 한 번 권한을 묻습니다

@@ -565,3 +565,5 @@ km/h = km/h
 10 s = 10 s
 20 s = 20 s
 Auto = Auto
+Before other programs = Avant les autres programmes
+Starts right at sign-in. Windows asks for permission once = Démarre dès l’ouverture de session. Windows demande l’autorisation une fois

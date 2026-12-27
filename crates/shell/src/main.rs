@@ -3,6 +3,7 @@ mod acts;
 mod app;
 mod clips;
 mod drop;
+mod early;
 mod guard;
 mod icons;
 mod input;
@@ -34,6 +35,7 @@ const HELP: &str = "smooth [option]
   --restore     bring the Windows taskbar back
   --install     copy to your programs, with a shortcut
   --uninstall   remove that copy
+  --early       start right at sign-in, before other programs; asks for permission once
   --version";
 
 /// How long to wait for Explorer where there is nothing else to do.
@@ -63,6 +65,18 @@ fn main() {
                 std::process::exit(1);
             }
         }
+        // Before anything else: signing in is when it counts.
+        early::ARG => {
+            if !early::logon() {
+                run(false)
+            }
+        }
+        "--early" if arg(1).is_empty() => match early::ask() {
+            Ok(true) => end(install::set_early(true)),
+            Ok(false) => std::process::exit(1),
+            Err(e) => end(Err(e)),
+        },
+        "--early" => end(early::register(arg(1))),
         "--guard" => guard::detach(arg(1).parse().unwrap_or(0)),
         "--watch" => guard::watch(arg(1).parse().unwrap_or(0)),
         "--handover" => update::hand_over(arg(1).parse().unwrap_or(0), arg(2), &args[3.min(args.len())..]),

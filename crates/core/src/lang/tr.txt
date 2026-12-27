@@ -567,3 +567,5 @@ km/h = km/h
 10 s = 10 sn
 20 s = 20 sn
 Auto = Otomatik
+Before other programs = Diğer programlardan önce
+Starts right at sign-in. Windows asks for permission once = Oturum açılır açılmaz başlar. Windows bir kez izin ister
