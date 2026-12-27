@@ -6,7 +6,7 @@ use windows::core::{HSTRING, PWSTR};
 use windows::Win32::UI::Shell::{AssocQueryStringW, ASSOCF_NONE, ASSOCSTR, ASSOCSTR_APPID, ASSOCSTR_EXECUTABLE};
 
 /// (what Windows knows its own program by, ours)
-const PAIRS: [(&str, &str); 16] = [
+const PAIRS: [(&str, &str); 17] = [
     ("Microsoft.Windows.Explorer", FILES),
     ("windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel", SETTINGS),
     ("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", "Smooth Calc.exe"),
@@ -23,6 +23,7 @@ const PAIRS: [(&str, &str); 16] = [
     ("Microsoft.MicrosoftStickyNotes_8wekyb3d8bbwe!App", "Smooth Sticky.exe"),
     ("Microsoft.Todos_8wekyb3d8bbwe!App", "Smooth Todo.exe"),
     ("Microsoft.Windows.Shell.RunDialog", RUN),
+    ("Microsoft.SecHealthUI_8wekyb3d8bbwe!SecHealthUI", GUARD),
 ];
 /// (a tool in the folders of Windows, ours, what to start it with)
 const TOOLS: [(&str, &str, &str); 16] = [
@@ -72,6 +73,7 @@ const WRITE: &str = "Smooth Write.exe";
 const PEOPLE: &str = "Smooth People.exe";
 const RUN: &str = "Smooth Run.exe";
 const LENS: &str = "Smooth Lens.exe";
+const GUARD: &str = "Smooth Guard.exe";
 const NIGHT: &str = "Smooth Night.exe";
 const MANAGE: &str = "Smooth Manage.exe";
 /// What Win+R, Win+Plus and Win+Minus ask for.
@@ -95,6 +97,7 @@ fn choose(target: &str) -> Option<(&'static str, &'static str)> {
         return PAGES.iter().find(|p| p.0 == page).map(|p| (SETTINGS, p.1));
     }
     match target {
+        "windowsdefender:" => return Some((GUARD, "")),
         EMOJIS => return Some((EMOJI, "")),
         LARGER => return Some((LENS, "--mais")),
         SMALLER => return Some((LENS, "--menos")),
@@ -201,6 +204,7 @@ mod tests {
         assert_eq!(choose("ms-settings:sound"), Some((SETTINGS, "som")));
         assert_eq!(choose("ms-settings:apps-volume"), Some((MIXER, "")));
         assert_eq!(choose("ms-settings:nightlight"), Some((NIGHT, "")));
+        assert_eq!(choose("windowsdefender:"), Some((GUARD, "")));
         assert_eq!(choose("ms-screenclip:"), Some((SNIP, "--agora")));
         assert_eq!(choose(EMOJIS), Some((EMOJI, "")));
         assert_eq!(choose("shell:MyComputerFolder"), Some((FILES, "")));
@@ -225,7 +229,7 @@ mod tests {
     }
     #[test]
     fn leaves_the_rest_to_windows() {
-        for t in ["", "ms-settings:windowsupdate", "ms-settings:personalization-colors", r"C:\Games\explorer.exe", r"{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}\regedit.exe", "diskmgmt.msc", "https://example.com/explorer.exe", "notepad.exe", "ms-gamebar:", "shell:RecycleBinFolder"] {
+        for t in ["", "ms-settings:windowsupdate", "ms-settings:personalization-colors", r"C:\Games\explorer.exe", r"{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}\regedit.exe", "diskmgmt.msc", "https://example.com/explorer.exe", "notepad.exe", "ms-gamebar:", "windowsdefender://threat", "shell:RecycleBinFolder"] {
             assert_eq!(choose(t), None, "{t}");
         }
     }
