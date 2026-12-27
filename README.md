@@ -11,8 +11,11 @@
 > - **Notificações:** "Limpar tudo" fica sempre à vista, e o que foi limpo não volta, nem depois de reiniciar.
 > - **Letra da música:** acompanha a música na pílula e no player. Vem desligada; ligue em Configurações → Painel inicial.
 >   A ideia e a leitura das letras vêm do [PR 11](https://github.com/fursonek/smooth/pull/11), de Tanuj Sood.
-> - **[Smooth Apps](https://github.com/LucasLangley/smooth-apps):** se estiverem instalados, Win+E, Win+I, Win+Shift+S, Ctrl+Shift+Esc e os
->   ícones da barra abrem esses programas no lugar dos do Windows. Sem eles, nada muda.
+> - **Pesquisa:** acha a Lixeira, as suas pastas e as ferramentas do Windows, também por apelido ("brilho", "desinstalar") e com um erro de
+>   digitação. Nas buscas curtas, a web fica por último.
+> - **Captura de tela:** o Iniciar e os outros painéis continuam abertos, para poderem sair na imagem.
+> - **[Smooth Apps](https://github.com/LucasLangley/smooth-apps):** se estiverem instalados, Win+E, Win+I, Win+Shift+S, Print Screen, Win+.,
+>   Ctrl+Shift+Esc e os ícones da barra abrem esses programas no lugar dos do Windows. Sem eles, nada muda.
 >
 > O programa pronto está nas [versões deste repositório](https://github.com/LucasLangley/smooth/releases), e o *Update now* de dentro dele também busca aqui. As versões
 > daqui terminam em 100 ou mais, como 0.6.100. O Smooth original está em [fursonek/smooth](https://github.com/fursonek/smooth).
