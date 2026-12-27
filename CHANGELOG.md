@@ -3,6 +3,12 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.6.110
+
+### Changed
+
+- In the stash of the pill's panel, "Show everything" and "Clear everything" stay in sight, however long the list is.
+
 ## 0.6.109
 
 ### Fixed
