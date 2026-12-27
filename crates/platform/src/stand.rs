@@ -36,11 +36,17 @@ const FILES: &str = "Smooth Files.exe";
 const SETTINGS: &str = "Smooth Settings.exe";
 const SNIP: &str = "Smooth Snip.exe";
 const TASKS: &str = "Smooth Tasks.exe";
+const EMOJI: &str = "Smooth Emoji.exe";
+/// What Win+. asks for. Windows has no name of its own for it that could be started.
+pub const EMOJIS: &str = "smooth-emoji:";
 
 /// Which program of ours to start for this, and with what.
 fn choose(target: &str) -> Option<(&'static str, &'static str)> {
     if let Some(page) = target.strip_prefix("ms-settings:") {
         return PAGES.iter().find(|p| p.0 == page).map(|p| (SETTINGS, p.1));
+    }
+    if target == EMOJIS {
+        return Some((EMOJI, ""));
     }
     if target.starts_with("ms-screenclip:") {
         return Some((SNIP, "--agora"));
@@ -63,9 +69,9 @@ fn installed(name: &str) -> Option<PathBuf> {
     let p = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(r"Programs\Smooth Apps").join(name);
     p.is_file().then_some(p)
 }
-/// The shortcuts of Windows we have a program for: files, settings, screenshot, tasks.
-pub fn keys() -> [bool; 4] {
-    [FILES, SETTINGS, SNIP, TASKS].map(|n| installed(n).is_some())
+/// The shortcuts of Windows we have a program for: files, settings, screenshot, tasks, emoji.
+pub fn keys() -> [bool; 5] {
+    [FILES, SETTINGS, SNIP, TASKS, EMOJI].map(|n| installed(n).is_some())
 }
 /// Start ours in place of what Windows would open. False if there is none.
 pub fn start(target: &str) -> bool {
@@ -90,6 +96,7 @@ mod tests {
         assert_eq!(choose("ms-settings:"), Some((SETTINGS, "")));
         assert_eq!(choose("ms-settings:sound"), Some((SETTINGS, "som")));
         assert_eq!(choose("ms-screenclip:"), Some((SNIP, "--agora")));
+        assert_eq!(choose(EMOJIS), Some((EMOJI, "")));
     }
     #[test]
     fn leaves_the_rest_to_windows() {

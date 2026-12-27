@@ -1109,6 +1109,7 @@ impl App {
             VK_P => "DisplaySwitch.exe",
             VK_E => "explorer.exe",
             VK_ESCAPE => "taskmgr.exe",
+            VK_OEM_PERIOD => smooth_platform::stand::EMOJIS,
             VK_R => {
                 self.close(false);
                 return util::thread("run", || {
@@ -1120,7 +1121,7 @@ impl App {
         };
         self.close(false);
         util::thread("open", move || {
-            if !smooth_platform::stand::start(program) {
+            if !smooth_platform::stand::start(program) && program != smooth_platform::stand::EMOJIS {
                 util::run(program, "", false);
             }
         });
