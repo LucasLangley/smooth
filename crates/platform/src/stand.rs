@@ -25,11 +25,13 @@ const PAIRS: [(&str, &str); 16] = [
     ("Microsoft.Windows.Shell.RunDialog", RUN),
 ];
 /// (a tool in the folders of Windows, ours, what to start it with)
-const TOOLS: [(&str, &str, &str); 11] = [
+const TOOLS: [(&str, &str, &str); 13] = [
     ("explorer.exe", FILES, ""),
     ("taskmgr.exe", TASKS, ""),
     ("regedit.exe", "Smooth Registry.exe", ""),
     ("cleanmgr.exe", "Smooth Clean.exe", ""),
+    ("dfrgui.exe", "Smooth Drives.exe", ""),
+    ("wfs.exe", "Smooth Scan.exe", ""),
     ("magnify.exe", LENS, ""),
     ("osk.exe", "Smooth Keys.exe", ""),
     ("charmap.exe", "Smooth Fonts.exe", "--caracteres"),
