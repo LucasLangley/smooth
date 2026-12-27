@@ -3,6 +3,25 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.6.100
+
+A modified version of Smooth 0.6.0, by LucasLangley.
+
+### New
+
+- Every window in Alt+Tab has a button that closes it.
+- The words of a song run along in the pill and in the player. Off until you switch them on under Settings → Home panel; then LRCLIB is
+  told the title, artist and length of each song. After the idea of Tanuj Sood.
+- With Smooth Apps installed, Win+E, Win+I, Win+Shift+S and Ctrl+Shift+Esc open those programs.
+
+### Fixed
+
+- Notifications you have cleared stay away, also after a restart, and "Clear everything" is always in reach.
+
+### Better
+
+- New versions come from the releases of this modified version, so an update keeps all of this.
+
 ## 0.6.0
 
 ### New

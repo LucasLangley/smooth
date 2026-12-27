@@ -3,8 +3,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fmt;
 
-/// Where releases come from.
-pub const REPO: &str = "fursonek/smooth";
+/// Where releases come from: this modified version has its own, or an update would undo its changes.
+/// Its last number starts at 100, so that it is never taken for a version of fursonek/smooth. Its tags are
+/// the bare number: `0.6.100`.
+pub const REPO: &str = "LucasLangley/smooth";
 /// The file of a release that is the program.
 const FILE: &str = "smooth.exe";
 /// Nothing this program has a reason to be bigger than.
@@ -155,12 +157,12 @@ mod tests {
 
     fn answer(change: impl Fn(&mut Value)) -> Option<Release> {
         let mut v = serde_json::json!({
-            "tag_name": "v0.3.0", "draft": false, "prerelease": false, "html_url": "https://github.com/fursonek/smooth/releases/tag/v0.3.0",
+            "tag_name": "v0.3.0", "draft": false, "prerelease": false, "html_url": "https://github.com/LucasLangley/smooth/releases/tag/v0.3.0",
             "body": "## New\r\n\r\n- **Updates** from the [program](https://x.y/z) itself,\r\n  with `notes`\r\n* Second\r\n\r\nThanks!\r\n",
             "assets": [{
                 "name": "smooth.exe", "size": 3000000, "digest": "sha256:BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD",
-                "url": "https://api.github.com/repos/fursonek/smooth/releases/assets/1",
-                "browser_download_url": "https://github.com/fursonek/smooth/releases/download/v0.3.0/smooth.exe",
+                "url": "https://api.github.com/repos/LucasLangley/smooth/releases/assets/1",
+                "browser_download_url": "https://github.com/LucasLangley/smooth/releases/download/v0.3.0/smooth.exe",
             }],
         });
         change(&mut v);
@@ -171,6 +173,7 @@ mod tests {
     fn versions() {
         let v = |s| Version::parse(s);
         assert_eq!(v("v0.2.10"), Some(Version(0, 2, 10)));
+        assert!(v("0.6.100") > v("v0.6.0") && Version::own() >= Version(0, 6, 100));
         assert!(v("0.2.10") > v("0.2.9") && v("1.0.0") > v("0.99.99"));
         for bad in ["", "v", "1.2", "1.2.3.4", "0.3.0-beta", "1.+2.3", "1.2.99999999999"] {
             assert_eq!(v(bad), None, "{bad}");
@@ -192,9 +195,12 @@ mod tests {
         assert_eq!(answer(|v| v["assets"][0]["digest"] = Value::Null), None);
         assert_eq!(answer(|v| v["assets"][0]["digest"] = "sha256:12".into()), None);
         assert_eq!(answer(|v| v["assets"][0]["size"] = (1u64 << 40).into()), None);
-        assert_eq!(answer(|v| v["assets"][0]["browser_download_url"] = "https://github.com/fursonek/smooth-shell/releases/download/v0.3.0/smooth.exe".into()), None);
-        assert_eq!(answer(|v| v["assets"][0]["browser_download_url"] = "http://github.com/fursonek/smooth/releases/download/v0.3.0/smooth.exe".into()), None);
+        assert_eq!(answer(|v| v["assets"][0]["browser_download_url"] = "https://github.com/LucasLangley/smooth-shell/releases/download/v0.3.0/smooth.exe".into()), None);
+        assert_eq!(answer(|v| v["assets"][0]["browser_download_url"] = "http://github.com/LucasLangley/smooth/releases/download/v0.3.0/smooth.exe".into()), None);
         assert_eq!(read(r#"{"message": "Not Found"}"#), None);
+        // The original Smooth, however new, would undo what was changed here.
+        assert_eq!(answer(|v| *v = serde_json::from_str(&v.to_string().replace("LucasLangley", "fursonek")).unwrap()), None);
+        assert_eq!(answer(|v| v["tag_name"] = "ajustado-0.6.0".into()), None);
     }
     #[test]
     fn told_once() {
