@@ -3,6 +3,13 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.6.104
+
+### New
+
+- With Smooth Apps installed, the volume of each program opens in Smooth Mixer. Documents, contacts and events found by search open in
+  Smooth Write, Smooth People and Smooth Calendar when no other program was chosen for them.
+
 ## 0.6.103
 
 ### New
