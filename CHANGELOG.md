@@ -3,6 +3,19 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.6.101
+
+### New
+
+- Search finds the Recycle Bin, This PC, your own folders and more tools of Windows, also by what people call them: "trash", "brightness"
+  or "uninstall". A slip of the finger is forgiven, and the web comes last.
+- With Smooth Find installed, search can go on through every file on the computer.
+- With Smooth Apps installed, Print Screen opens Smooth Snip and Win+. opens Smooth Emoji.
+
+### Fixed
+
+- Start and the other panels stay open for a screenshot, so they can be in it.
+
 ## 0.6.100
 
 A modified version of Smooth 0.6.0, by LucasLangley.

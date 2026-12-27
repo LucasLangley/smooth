@@ -513,6 +513,13 @@ impl Drop for Source {
     }
 }
 
+/// The folders everybody has, by their English names, wherever the user keeps them.
+pub fn folders() -> Vec<(&'static str, String)> {
+    [("Desktop", &FOLDERID_Desktop), ("Downloads", &FOLDERID_Downloads), ("Documents", &FOLDERID_Documents), ("Pictures", &FOLDERID_Pictures), ("Music", &FOLDERID_Music), ("Videos", &FOLDERID_Videos)]
+        .into_iter()
+        .filter_map(|(n, id)| Some((n, known_dir(id)?.to_string_lossy().into_owned())))
+        .collect()
+}
 fn known_dir(id: &GUID) -> Option<PathBuf> {
     unsafe { SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok().map(take).filter(|p| !p.is_empty()).map(PathBuf::from) }
 }

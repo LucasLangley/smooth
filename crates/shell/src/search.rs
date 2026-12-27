@@ -33,6 +33,65 @@ const PAGES: &[(&str, &str, char)] = &[
     ("About this PC", "ms-settings:about", g::INFO),
 ];
 
+/// What people call these pages, in English and Portuguese, when it is not what Windows calls them.
+const SAID: &[(&str, &str)] = &[
+    ("Display", "screen monitor resolution brightness scale tela resolucao brilho escala video"),
+    ("Sound", "volume audio speaker microphone som alto-falante caixa microfone"),
+    ("Bluetooth and devices", "bluetooth devices headphones fone dispositivos controle"),
+    ("Wi-Fi", "wifi internet wireless senha"),
+    ("Network and internet", "network internet ethernet ip dns rede cabo"),
+    ("Wallpaper", "background desktop fundo papel parede imagem"),
+    ("Colours", "colors theme dark light accent cores tema escuro claro"),
+    ("Installed apps", "uninstall remove programs desinstalar remover programas aplicativos"),
+    ("Default apps", "default browser padrao navegador abrir"),
+    ("Startup apps", "startup boot iniciar inicializacao"),
+    ("Windows Update", "update atualizar atualizacao atualizacoes"),
+    ("Power and sleep", "power sleep screen off energia suspender desligar tela bateria"),
+    ("Storage", "storage space disk full armazenamento espaco disco cheio"),
+    ("Mouse", "pointer cursor speed ponteiro velocidade"),
+    ("Keyboard", "keys typing teclas digitacao"),
+    ("Language and region", "language region keyboard layout idioma lingua regiao formato"),
+    ("Date and time", "clock time zone hora relogio fuso horario"),
+    ("Printers and scanners", "print printer impressora imprimir scanner"),
+    ("Accounts", "user password pin picture conta usuario senha foto"),
+    ("Privacy and security", "camera microphone location permissions privacidade permissoes localizacao"),
+    ("Windows Security", "antivirus defender virus firewall protecao"),
+    ("Night light", "blue light luz noturna azul"),
+    ("Taskbar", "taskbar barra tarefas"),
+    ("About this PC", "computer name version specs memory versao nome computador memoria processador configuracao"),
+    ("Recycle Bin", "trash bin deleted lixo lixeira apagados excluidos"),
+    ("This PC", "my computer disks drives meu computador discos unidades"),
+    ("Device Manager", "drivers driver hardware dispositivos"),
+    ("Disk Management", "partition format particao formatar disco"),
+    ("Network connections", "adapter ip dns ethernet adaptador placa rede"),
+    ("Screenshot", "print screen capture snip captura tela printar recorte"),
+    ("Downloads", "downloaded baixados baixado"),
+    ("Pictures", "photos fotos imagens"),
+    ("Shut down", "turn off desligar"),
+    ("Restart", "reboot reiniciar"),
+    ("Task Manager", "processes processos travado"),
+];
+/// How well something fits by its name here, by its English name, or by what people call it. Every word has to fit.
+fn fits(q: &str, name: &'static str) -> Option<i32> {
+    let by_name = search::score(q, tr(name)).max(search::score(q, name));
+    let said = || {
+        let said = SAID.iter().find(|s| s.0 == name)?.1;
+        // Half a word says too little here.
+        (q.chars().count() >= 3).then(|| search::score(q, said)).flatten().filter(|s| *s >= 500).map(|_| 420)
+    };
+    by_name.filter(|s| *s > 250).or_else(said).or(by_name)
+}
+/// What Windows has besides programs and settings: how to open it, and its picture.
+const PLACES: [(&str, &str, char); 5] = [
+    ("Recycle Bin", "shell:RecycleBinFolder", g::DELETE),
+    ("This PC", "shell:MyComputerFolder", g::SCREEN),
+    ("Device Manager", "devmgmt.msc", g::CPU),
+    ("Disk Management", "diskmgmt.msc", g::DISK),
+    ("Network connections", "ncpa.cpl", g::NETWORK),
+];
+/// The web comes last, after everything that is on this computer.
+const WEB: i32 = 5;
+
 fn hit(title: &str, sub: &str, icon: IconRef, kind: &'static str, act: Act, score: i32) -> Hit {
     Hit { title: title.into(), sub: sub.into(), icon, act, kind, more: vec![], score }
 }
@@ -138,13 +197,25 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
         if name == "Weather" && st.weather.is_none() {
             continue;
         }
-        if let Some(s) = search::score(q, tr(name)).max(search::score(q, name)) {
+        if let Some(s) = fits(q, name) {
             v.push(hit(tr(name), smooth_core::APP, IconRef::Glyph(glyph), tr("Command"), act, s - 30));
         }
     }
     for (name, url, glyph) in PAGES {
-        if let Some(s) = search::score(q, tr(name)).max(search::score(q, name)) {
+        if let Some(s) = fits(q, name) {
             v.push(hit(tr(name), tr("Windows settings"), IconRef::Glyph(*glyph), tr("Settings"), Act::Url(url.to_string()), s - 45));
+        }
+    }
+    for (name, url, glyph) in PLACES {
+        if let Some(s) = fits(q, name) {
+            v.push(hit(tr(name), "Windows", IconRef::Glyph(glyph), tr("Open"), Act::Url(url.into()), s - 20));
+        }
+    }
+    for (name, path) in &st.folders {
+        if let Some(s) = fits(q, name) {
+            let mut h = hit(tr(name), path, IconRef::Glyph(g::FOLDER), tr("Folder"), Act::Url(path.clone()), s - 20);
+            h.more = vec![(g::COPY, tr("Copy the path"), Act::Copy(path.clone()))];
+            v.push(h);
         }
     }
     for w in &st.wins {
@@ -158,8 +229,15 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
     if let Some(u) = search::as_url(q) {
         v.push(hit(q, tr("Open in the browser"), IconRef::Glyph(g::GLOBE), tr("Web"), Act::Url(u), 940));
     }
+    // A poor match is still worth more than leaving the computer.
+    v.iter_mut().for_each(|h| h.score = h.score.max(WEB + 10));
+    if st.finds && q.chars().count() >= 2 {
+        // Whole sentences are rather for the web.
+        let s = if words.len() <= 2 { WEB + 5 } else { WEB - 1 };
+        v.push(hit(tr("Search all files"), q, IconRef::Glyph(g::SEARCH), tr("File"), Act::Url(format!("{}{q}", smooth_platform::stand::FINDING)), s));
+    }
     let e = st.cfg.search.engine;
-    v.push(hit(q, &tr("Search with {}").replace("{}", e.name()), IconRef::Glyph(g::GLOBE), tr("Web"), Act::Url(e.url(q)), 40));
+    v.push(hit(q, &tr("Search with {}").replace("{}", e.name()), IconRef::Glyph(g::GLOBE), tr("Web"), Act::Url(e.url(q)), WEB));
     sort(&mut v);
     v
 }
@@ -238,12 +316,27 @@ mod tests {
                 }
             }
         }
-        let mut all: Vec<String> = PAGES.iter().map(|p| p.0.to_string()).collect();
+        let mut all: Vec<String> = PAGES.iter().map(|p| p.0).chain(PLACES.map(|p| p.0)).chain(["Desktop", "Downloads", "Documents", "Pictures", "Music", "Videos"]).map(String::from).collect();
         walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut all);
         all.retain(|t| !t.contains("\").skip"));
         assert!(all.len() > 300);
         let missing: Vec<_> = all.iter().filter(|t| !smooth_core::i18n::known(t)).collect();
         assert!(missing.is_empty(), "{missing:?}");
+    }
+    #[test]
+    fn what_windows_has_is_found_by_any_name() {
+        let mut st = state();
+        st.folders = vec![("Downloads", r"D:\Down".into())];
+        let first = |st: &State, q: &str| results(st, q)[0].title.clone();
+        for (q, want) in [("recycle", "Recycle Bin"), ("lixeira", "Recycle Bin"), ("lixo", "Recycle Bin"), ("recylce", "Recycle Bin"), ("meu computador", "This PC"), ("brilho", "Display"), ("impressora", "Printers and scanners"), ("desinstalar", "Installed apps"), ("antivirus", "Windows Security"), ("baixados", "Downloads"), ("downl", "Downloads"), ("driver", "Device Manager"), ("wifi", "Wi-Fi")] {
+            assert_eq!(first(&st, q), want, "{q}");
+        }
+        assert!(!results(&st, "lixeira").iter().any(|h| h.title == "Search all files"));
+        st.finds = true;
+        let v = results(&st, "zzzz");
+        assert_eq!(v[0].title, "Search all files");
+        assert!(matches!(&v[1].act, Act::Url(u) if u.contains("zzzz")), "the web comes last");
+        assert_eq!(first(&st, "how tall is the eiffel tower"), "how tall is the eiffel tower");
     }
     #[test]
     fn the_web_is_always_an_option() {

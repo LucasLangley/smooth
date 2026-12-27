@@ -1072,6 +1072,8 @@ impl App {
                     self.dirty |= topic::ICONS;
                 }
                 st.apps = v;
+                st.folders = os::apps::folders();
+                st.finds = os::stand::finds();
                 self.mend_pins();
                 self.windows();
                 self.refresh_search();

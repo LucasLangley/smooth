@@ -38,7 +38,7 @@ pub fn score(query: &str, name: &str) -> Option<i32> {
 fn word_score(q: &[char], low: &[char], start: &dyn Fn(usize) -> bool) -> Option<i32> {
     let n = q.len();
     if n > low.len() {
-        return None;
+        return slip(q, low, start);
     }
     let mut best: Option<i32> = None;
     for i in 0..=low.len() - n {
@@ -79,6 +79,23 @@ fn word_score(q: &[char], low: &[char], start: &dyn Fn(usize) -> bool) -> Option
             (gaps <= n as i32).then_some(200 - gaps * 15)
         })
         .max()
+        .or_else(|| slip(q, low, start))
+}
+/// One slip of the finger at the start of a word: a letter too many, too few, wrong, or two the wrong way round. Worth little,
+/// so that anything that really matches comes first.
+fn slip(q: &[char], low: &[char], start: &dyn Fn(usize) -> bool) -> Option<i32> {
+    let n = q.len();
+    if n < 4 {
+        return None;
+    }
+    let near = |w: &[char]| {
+        let at = q.iter().zip(w).take_while(|(a, b)| a == b).count();
+        let (a, b) = (&q[at..], &w[at..]);
+        let swapped = a.len() >= 2 && b.len() >= 2 && a[0] == b[1] && a[1] == b[0] && b[2..].starts_with(&a[2..]);
+        // The first letter is almost never the wrong one.
+        at > 0 && (a.is_empty() || b.starts_with(&a[1..]) || !b.is_empty() && (b[1..].starts_with(&a[1..]) || b[1..].starts_with(a)) || swapped)
+    };
+    (0..low.len()).any(|i| start(i) && near(&low[i..])).then_some(60)
 }
 
 /// `yt lofi` and friends. Returns the label and the address.
@@ -138,6 +155,15 @@ mod tests {
         assert_eq!(best("qqq", &apps), None);
         assert_eq!(best("", &apps), None);
         assert!(score("steam", "Steam") > score("steam", "Steam Support Center"));
+    }
+    #[test]
+    fn a_slip_of_the_finger_is_forgiven() {
+        for q in ["lixiera", "lixeria", "lixxeira", "lixera", "luxeira", "lixeirq"] {
+            assert!(score(q, "Lixeira").is_some_and(|s| s > 0 && s < score("lix", "Lixeira").unwrap()), "{q}");
+        }
+        for q in ["mixeira", "lx", "bixo", "luz"] {
+            assert_eq!(score(q, "Lixeira"), None, "{q}");
+        }
     }
     #[test]
     fn accents_need_not_be_typed() {

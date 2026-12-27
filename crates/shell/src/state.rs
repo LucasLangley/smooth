@@ -357,6 +357,10 @@ pub struct State {
     pub user: String,
 
     pub apps: Vec<os::apps::App>,
+    /// The user's own folders: their English names and where they are.
+    pub folders: Vec<(&'static str, String)>,
+    /// Smooth Find is there to search every file.
+    pub finds: bool,
     pub wins: Vec<os::wins::Win>,
     /// Window → app id.
     pub owner: HashMap<isize, String>,
@@ -453,6 +457,8 @@ impl State {
             now,
             user: String::new(),
             apps: vec![],
+            folders: vec![],
+            finds: false,
             wins: vec![],
             owner: Default::default(),
             names: Default::default(),

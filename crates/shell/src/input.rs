@@ -1119,7 +1119,11 @@ impl App {
             VK_D | VK_M => return self.show_desktop(),
             _ => return,
         };
-        self.close(false);
+        self.expect();
+        // What is open belongs in the picture. It closes when the screenshot takes the keyboard, and by then the picture is taken.
+        if k != VK_S {
+            self.close(false);
+        }
         util::thread("open", move || {
             if !smooth_platform::stand::start(program) && program != smooth_platform::stand::EMOJIS {
                 util::run(program, "", false);
