@@ -3,6 +3,13 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.6.113
+
+### Fixed
+
+- Smooth no longer closes and comes back by itself while music or a video plays. A Windows library could hand out the position of
+  the song at the very moment it was throwing it away; Smooth now takes it only when Windows says it changed.
+
 ## 0.6.112
 
 ### New
